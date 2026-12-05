@@ -7,6 +7,7 @@ var obstetricState = { trimester: "first", fetusCount: 1, fetuses: [createObstet
 var OB_FETUS_FINDINGS = [
   { key: "presentation", label: "Fetal presentation" },
   { key: "lie", label: "Fetal lie" },
+  { key: "position", label: "Fetal position" },
   { key: "tone", label: "Fetal tone" },
   { key: "placentaLoc", label: "Placental location" },
   { key: "af", label: "Amniotic fluid assessment" }
@@ -25,6 +26,7 @@ var OB_MEAS = {
     { key: "HC", label: "Head Circumference (HC)", unit: "mm" },
     { key: "AC", label: "Abdominal Circumference (AC)", unit: "mm" },
     { key: "FL", label: "Femur Length (FL)", unit: "mm" },
+    { key: "HL", label: "Humerus Length (HL)", unit: "mm" },
     { key: "EFW", label: "Estimated Fetal Weight (EFW)", unit: "g" },
     { key: "FHR", label: "Fetal Heart Rate (FHR)", unit: "bpm" }
   ],
@@ -33,6 +35,7 @@ var OB_MEAS = {
     { key: "HC", label: "Head Circumference (HC)", unit: "mm" },
     { key: "AC", label: "Abdominal Circumference (AC)", unit: "mm" },
     { key: "FL", label: "Femur Length (FL)", unit: "mm" },
+    { key: "HL", label: "Humerus Length (HL)", unit: "mm" },
     { key: "EFW", label: "Estimated Fetal Weight (EFW)", unit: "g" },
     { key: "FHR", label: "Fetal Heart Rate (FHR)", unit: "bpm" }
   ]
@@ -40,7 +43,10 @@ var OB_MEAS = {
 
 function getObAdditionalFields(tri) {
   var common = [
-    { key: "edd", label: "Estimated date of delivery (EDD)", type: "date" }
+    { key: "lmp", label: "Last menstrual period (LMP)", type: "date" },
+    { key: "gaByLmp", label: "Gestational age by LMP", type: "text" },
+    { key: "edd", label: "Estimated date of delivery (EDD)", type: "date" },
+    { key: "previousScanGa", label: "Gestational age by previous scan", type: "text" }
   ];
   if (tri === "first") {
     return common.concat([

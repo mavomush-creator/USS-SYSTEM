@@ -407,6 +407,7 @@ var abdominalState = createEmptyAbdominalState();
 function createEmptyAbdominalState() {
   var state = {};
   ABD_SECTIONS.forEach(function (section) { state[section.key] = {}; });
+  state.scope = "";
   return state;
 }
 
@@ -510,7 +511,13 @@ function renderAbdominalModule() {
   var title = document.getElementById("examModuleTitle");
   if (!container || !title) return;
   title.textContent = "Abdominal Examination";
-  var html = "";
+  var html = '<div class="module-section"><h3 class="module-subtitle">Examination Scope</h3><div class="form-field pelvic-field">';
+  html += '<label for="abdominalScope">Examination scope</label><select id="abdominalScope">';
+  var scopeOptions = ["Complete abdominal ultrasound", "Hepatobiliary ultrasound", "Renal ultrasound", "Urinary tract ultrasound", "Targeted abdominal ultrasound", "Other"];
+  scopeOptions.forEach(function (scope) {
+    html += '<option value="' + escapeHtml(scope) + '"' + (abdominalState.scope === scope ? " selected" : "") + '>' + escapeHtml(scope) + '</option>';
+  });
+  html += '</select></div></div>';
   ABD_SECTIONS.forEach(function (section) {
     html += '<section class="abd-organ-section"><h3 class="ob-structured-title">' + escapeHtml(section.title) + '</h3>';
     section.groups.forEach(function (group) {
@@ -521,6 +528,14 @@ function renderAbdominalModule() {
     html += '</section>';
   });
   container.innerHTML = html;
+  var scopeSelect = document.getElementById("abdominalScope");
+  if (scopeSelect) {
+    scopeSelect.addEventListener("change", function () {
+      abdominalState.scope = this.value;
+      if (typeof updatePreview === "function") updatePreview();
+      if (typeof scheduleWorkingCopySave === "function") scheduleWorkingCopySave();
+    });
+  }
   container.oninput = handleAbdominalInput;
   container.onchange = handleAbdominalInput;
   container.onclick = function (event) {
@@ -700,6 +715,12 @@ function abdominalReportValue(field, value, precision) {
 function getAbdominalReportSections() {
   collectAbdominalInputs();
   var result = [];
+  if (abdominalState.scope) {
+    result.push({
+      title: "Examination Scope",
+      groups: [{ title: "", rows: [["Scope", abdominalState.scope]] }]
+    });
+  }
   ABD_SECTIONS.forEach(function (section) {
     var data = abdominalState[section.key] || {};
     var rows = [];
@@ -787,6 +808,7 @@ function getAbdominalStructuredFindings() {
 function setAbdominalData(data) {
   if (!data) return;
   abdominalState = Object.assign(createEmptyAbdominalState(), JSON.parse(JSON.stringify(data)));
+  if (typeof data.scope === "string") abdominalState.scope = data.scope;
   ["liver", "gallbladder", "biliaryTree", "pancreas", "spleen", "rightKidney", "leftKidney", "bladder", "aortaIvc", "peritoneum", "additional"].forEach(function (key) {
     abdominalState[key] = abdominalState[key] || {};
   });

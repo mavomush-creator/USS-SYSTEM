@@ -7,11 +7,11 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>Alpha Health Centre III - Ultrasound Reporting System</title>
-  <link rel="stylesheet" href="css/style.css?v=20261205a" />
-  <link rel="stylesheet" href="css/report.css?v=20261205a" />
-  <script src="libraries/jspdf.umd.min.js?v=20261205a"></script>
-  <script src="libraries/jspdf.plugin.autotable.min.js?v=20261205a"></script>
-  <script src="js/measurements.js?v=20261205a"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261205h" />
+  <link rel="stylesheet" href="css/report.css?v=20261205h" />
+  <script src="libraries/jspdf.umd.min.js?v=20261205h"></script>
+  <script src="libraries/jspdf.plugin.autotable.min.js?v=20261205h"></script>
+  <script src="js/measurements.js?v=20261205h"></script>
 </head>
 <body>
   <header class="app-header">
@@ -176,14 +176,45 @@
   <script>
     window.onerror = function(m,s,l){ console.error('ERR',m,s,l); };
   </script>
-  <script src="js/app.js?v=20261205a"></script>
-  <script src="js/patient.js?v=20261205a"></script>
-  <script src="js/obstetric.js?v=20261205a"></script>
-  <script src="js/pelvic.js?v=20261205a"></script>
-  <script src="js/abdominal.js?v=20261205a"></script>
-  <script src="js/images.js?v=20261205a"></script>
-  <script src="js/preview.js?v=20261205a"></script>
-  <script src="js/pdf.js?v=20261205a"></script>
-  <script src="js/storage.js?v=20261205a"></script>
+  <script src="js/app.js?v=20261205h"></script>
+  <script src="js/patient.js?v=20261205h"></script>
+  <script src="js/obstetric.js?v=20261205k"></script>
+  <script src="js/pelvic.js?v=20261205h"></script>
+  <script src="js/abdominal.js?v=20261205h"></script>
+  <script src="js/images.js?v=20261205h"></script>
+  <script src="js/preview.js?v=20261205h"></script>
+  <script src="js/pdf.js?v=20261205h"></script>
+  <script src="js/storage.js?v=20261205h"></script>
+  <script>
+    getObAdditionalFields = function(tri) {
+      var common = [
+        { key:"lmp", label:"Last menstrual period (LMP)", type:"date" },
+        { key:"gaByLmp", label:"Gestational age by LMP", type:"text" },
+        { key:"edd", label:"Estimated date of delivery (EDD)", type:"date" },
+        { key:"previousScanGa", label:"Gestational age by previous scan", type:"text" }
+      ];
+      if (tri === "first") return common.concat([
+        { key:"uterine", label:"Uterine findings", type:"textarea" },
+        { key:"adnexal", label:"Adnexal findings", type:"textarea" },
+        { key:"other", label:"Other observations", type:"textarea" }
+      ]);
+      return common.concat([
+        { key:"movements", label:"Fetal movements", type:"text" },
+        { key:"other", label:"Other observations", type:"textarea" }
+      ]);
+    };
+    if (typeof OB_FETUS_FINDINGS !== "undefined" && !OB_FETUS_FINDINGS.some(function(f){ return f.key === "position"; })) {
+      OB_FETUS_FINDINGS.splice(2, 0, { key:"position", label:"Fetal position" });
+    }
+    if (typeof OB_MEAS !== "undefined") {
+      ["second","third"].forEach(function(trimester) {
+        if (!OB_MEAS[trimester].some(function(m){ return m.key === "HL"; })) {
+          var efwIndex = OB_MEAS[trimester].findIndex(function(m){ return m.key === "EFW"; });
+          OB_MEAS[trimester].splice(efwIndex >= 0 ? efwIndex : OB_MEAS[trimester].length, 0,
+            { key:"HL", label:"Humerus Length (HL)", unit:"mm" });
+        }
+      });
+    }
+  </script>
 </body>
 </html>

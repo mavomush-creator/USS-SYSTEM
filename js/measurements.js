@@ -101,6 +101,50 @@ function hasExplicitLinearUnitText(value) {
   return value != null && /(?:^|[^a-z0-9])(?:mm|millimet(?:er|re)s?|cm|centimet(?:er|re)s?|in(?:ch(?:es)?)?)(?![a-z0-9])/i.test(String(value));
 }
 
+function formatThreeDimensions(length, ap, transverse, sourceUnit) {
+  var unit = getMeasurementUnit();
+  var source = LINEAR_MEASUREMENT_UNITS[sourceUnit] ? sourceUnit : unit;
+  var parts = [length, ap, transverse];
+  var formatted = [];
+
+  parts.forEach(function (value) {
+    if (value == null || String(value).trim() === "") return;
+    var text = String(value).trim();
+    var match = text.match(/^([+]?(?:\d+(?:\.\d*)?|\.\d+))(?:\s*(mm|cm|in))?$/i);
+    if (!match) return;
+    var amount = Number(match[1]);
+    if (!isFinite(amount) || amount <= 0) return;
+    var partSourceUnit = match[2] ? match[2].toLowerCase() : source;
+    var canonicalMm = linearToMillimetres(amount, partSourceUnit);
+    var displayValue = linearFromMillimetres(canonicalMm, unit);
+    if (!isFinite(displayValue) || displayValue <= 0) return;
+    formatted.push(displayValue.toFixed(2));
+  });
+
+  if (!formatted.length) return "";
+  return formatted.join(" × ") + " " + LINEAR_MEASUREMENT_UNITS[unit].abbreviation;
+}
+
+function formatThreeDimensionsFromText(value) {
+  if (value == null || String(value).trim() === "") return "";
+  var text = String(value).trim();
+  var unitMatch = text.match(/(?:^|\s)(mm|cm|in)\s*$/i);
+  var sourceUnit = unitMatch ? unitMatch[1].toLowerCase() : getMeasurementUnit();
+  var parts = text.replace(/\s*(?:mm|cm|in)\s*$/i, "").split(/\s*[x×]\s*/i);
+  if (!parts.length || parts.length > 3) return "";
+  while (parts.length < 3) parts.push("");
+  return formatThreeDimensions(parts[0], parts[1], parts[2], sourceUnit);
+}
+
+function hasCompleteThreeDimensions(length, ap, transverse) {
+  var values = [length, ap, transverse];
+  for (var i = 0; i < values.length; i++) {
+    var amount = Number(String(values[i] == null ? "" : values[i]).replace(/[^\d.+-]/g, ""));
+    if (!isFinite(amount) || amount <= 0) return false;
+  }
+  return true;
+}
+
 function formatReportDimensionRows(rows, options) {
   options = options || {};
   var unit = getMeasurementUnit();
@@ -144,21 +188,16 @@ function formatReportDimensionRows(rows, options) {
     return isFinite(amount) ? amount.toFixed(2) : "";
   }
 
-  function formatDimensionText(value) {
-    var parts = String(value == null ? "" : value).trim().split(/\s*[x×]\s*/i);
-    if (!parts.length || parts.length > 3) return "";
-    var sharedUnit = "";
-    parts.forEach(function (part) {
-      var unitMatch = part.match(/\s*(mm|cm|in)$/i);
-      if (unitMatch) sharedUnit = unitMatch[1].toLowerCase();
-    });
-    var converted = [];
-    for (var i = 0; i < parts.length; i++) {
-      var amount = parseDimensionValue(parts[i], sharedUnit);
-      if (amount == null) return "";
-      converted.push(formatDimensionValue(amount));
+  function formatDimensionText(value, textOrder) {
+    var formatted = formatThreeDimensionsFromText(value);
+    if (!formatted || textOrder !== "lengthWidthAp") return formatted;
+    var unitMatch = formatted.match(/\s(?:mm|cm|in)$/i);
+    var unitText = unitMatch ? unitMatch[0] : "";
+    var parts = formatted.slice(0, unitText ? -unitText.length : formatted.length).split(/\s*×\s*/);
+    if (parts.length === 3) {
+      return parts[0] + " × " + parts[2] + " × " + parts[1] + unitText;
     }
-    return converted.join(" × ") + " " + LINEAR_MEASUREMENT_UNITS[unit].abbreviation;
+    return formatted;
   }
 
   result.forEach(function (row, index) {
@@ -191,9 +230,8 @@ function formatReportDimensionRows(rows, options) {
     var width = dimensions.width;
     var height = dimensions.height;
 
-    if (!ap && width && (transverse || height || options.widthAsAp)) ap = width;
+    if (options.widthAsAp && width) ap = width;
     if (!transverse && height) transverse = height;
-    if (!transverse && width && (ap || dimensions.ap)) transverse = width;
     if (!transverse && width && !options.widthAsAp) transverse = width;
     var ordered = [length, ap, transverse];
     var displayed = [];
@@ -226,13 +264,22 @@ function formatReportDimensionRows(rows, options) {
   });
 
   var dimensionTextRows = {};
+  var completeTextDimensionFound = false;
   result.forEach(function (row, index) {
-    if (!Array.isArray(row) || row.length < 2 || consumed[index] ||
-        !/\bdimensions?\b/i.test(String(row[0] || ""))) return;
-    var formatted = formatDimensionText(row[1]);
+    if (!Array.isArray(row) || row.length < 2 || consumed[index]) return;
+    var textLabel = String(row[0] || "");
+    if (!/\bdimensions?\b/i.test(textLabel) && !/\bsize\b/i.test(textLabel)) return;
+    var formatted = formatDimensionText(row[1], options.textOrder);
     if (formatted) {
       dimensionTextRows[index] = ["Dimensions", formatted];
       consumed[index] = true;
+      var textParts = String(row[1]).replace(/\s*(?:mm|cm|in)\s*$/i, "").trim().split(/\s*[x×]\s*/i);
+      if (textParts.length >= 3) {
+        completeTextDimensionFound = textParts.slice(0, 3).every(function (part) {
+          var amount = Number(String(part).replace(/[^\d.+-]/g, ""));
+          return isFinite(amount) && amount > 0;
+        });
+      }
     }
   });
 
@@ -248,9 +295,12 @@ function formatReportDimensionRows(rows, options) {
   });
 
   if (options.requireCompleteDimensionsForVolumes) {
+    var sectionHasCompleteDimensions = completeTextDimensionFound ||
+      groups.some(function (group) { return !!group.complete; });
     rendered = rendered.filter(function (row) {
       var label = String(row[0] || "");
-      if (!/\bcalculated\b.*\bvolume\b/i.test(label)) return true;
+      if (!/\bcalculated\b.*\bvolume\b/i.test(label) &&
+          !/^calculated\s+(?:pre|post)-void\b/i.test(label)) return true;
       var prefix = "";
       var bladderMatch = label.match(/^calculated\s+(pre|post)-void\b/i);
       if (bladderMatch) {
@@ -262,7 +312,8 @@ function formatReportDimensionRows(rows, options) {
       var matchingGroup = groups.filter(function (group) {
         return group.key === prefix;
       })[0];
-      return !!(matchingGroup && matchingGroup.complete);
+      return !!(matchingGroup && matchingGroup.complete) ||
+        (sectionHasCompleteDimensions && !prefix);
     });
   }
 

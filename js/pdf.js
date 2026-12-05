@@ -271,17 +271,64 @@ function renderMeasurementsPdf(doc, examType, margin, contentW, pageW, pageH, y,
     }
 
     if (d.measurementDefs && d.measurementDefs.length > 0) {
-      doc.autoTable({
-        startY: y,
-        head: [["Parameter", "Measurement", "Unit"]],
-        body: d.measurementDefs.map(function (m) {
-          return [m.label, d.measurements[m.key] || "-", m.unit];
-        }),
-        styles: { fontSize: 8, cellPadding: 1 },
-        headStyles: { fillColor: [234, 242, 251], textColor: [30, 58, 138], fontStyle: "bold" },
-        margin: { left: margin, right: margin }
+      var relevantDefs = d.measurementDefs.filter(function (m) {
+        return d.fetuses.slice(0, d.fetusCount).some(function (fetus) {
+          var value = fetus.measurements[m.key];
+          return value != null && String(value).trim() !== "";
+        });
       });
-      y = doc.lastAutoTable.finalY + 2;
+
+      if (relevantDefs.length > 0) {
+        if (d.fetusCount > 1) {
+          var measurementHeaders = ["Parameter"];
+          for (var fetusIndex = 0; fetusIndex < d.fetusCount; fetusIndex++) {
+            measurementHeaders.push("Fetus " + (fetusIndex + 1));
+          }
+          measurementHeaders.push("Average");
+
+          doc.autoTable({
+            startY: y,
+            head: [measurementHeaders],
+            body: relevantDefs.map(function (m) {
+              var row = [m.label];
+              d.fetuses.slice(0, d.fetusCount).forEach(function (fetus) {
+                var value = fetus.measurements[m.key];
+                row.push(value ? (typeof getObstetricMeasurementText === "function"
+                  ? getObstetricMeasurementText(m, value)
+                  : value + " " + m.unit) : "-");
+              });
+              var averageExcluded = m.key === "EFW" || m.key === "FHR";
+              var average = averageExcluded ? null : getObstetricAverage(
+                d.fetuses.slice(0, d.fetusCount).map(function (fetus) { return fetus.measurements[m.key]; })
+              );
+              var averageText = average == null ? "-" : (typeof getObstetricMeasurementText === "function"
+                ? getObstetricMeasurementText(m, average.toFixed(1))
+                : average.toFixed(1) + " " + m.unit);
+              row.push(averageText);
+              return row;
+            }),
+            styles: { fontSize: 8, cellPadding: 1 },
+            headStyles: { fillColor: [234, 242, 251], textColor: [30, 58, 138], fontStyle: "bold" },
+            margin: { left: margin, right: margin }
+          });
+        } else {
+          doc.autoTable({
+            startY: y,
+            head: [["Parameter", "Measurement", "Unit"]],
+            body: relevantDefs.map(function (m) {
+              var value = d.fetuses[0].measurements[m.key];
+              var text = value ? (typeof getObstetricMeasurementText === "function"
+                ? getObstetricMeasurementText(m, value)
+                : value + " " + m.unit) : "-";
+              return [m.label, text, m.unit];
+            }),
+            styles: { fontSize: 8, cellPadding: 1 },
+            headStyles: { fillColor: [234, 242, 251], textColor: [30, 58, 138], fontStyle: "bold" },
+            margin: { left: margin, right: margin }
+          });
+        }
+        y = doc.lastAutoTable.finalY + 2;
+      }
     }
 
     var f = d.fields || {};
@@ -329,6 +376,14 @@ function renderMeasurementsPdf(doc, examType, margin, contentW, pageW, pageH, y,
           if (mrows.length) {
             doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(30, 58, 138);
             ensureSpace(5); doc.text(msec.title, margin, y); y += 4; doc.setTextColor(31, 41, 55);
+            if (typeof formatReportDimensionRows === "function") {
+              mrows = formatReportDimensionRows(mrows, {
+                allowSingleDimension: true,
+                widthAsAp: msec.title === "Prostate Gland",
+                textOrder: msec.title === "Prostate Gland" ? "lengthWidthAp" : "",
+                requireCompleteDimensionsForVolumes: true
+              });
+            }
             doc.autoTable({
               startY: y, head: [], body: mrows, theme: "plain",
               styles: { fontSize: 8, cellPadding: 1 },
@@ -359,6 +414,14 @@ function renderMeasurementsPdf(doc, examType, margin, contentW, pageW, pageH, y,
           if (frows.length) {
             doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(30, 58, 138);
             ensureSpace(5); doc.text(fsec.title, margin, y); y += 4; doc.setTextColor(31, 41, 55);
+            if (typeof formatReportDimensionRows === "function") {
+              frows = formatReportDimensionRows(frows, {
+                allowSingleDimension: true,
+                widthAsAp: fsec.title === "Right Ovary" || fsec.title === "Left Ovary",
+                textOrder: fsec.title === "Uterus" ? "lengthWidthAp" : "",
+                requireCompleteDimensionsForVolumes: true
+              });
+            }
             doc.autoTable({
               startY: y, head: [], body: frows, theme: "plain",
               styles: { fontSize: 8, cellPadding: 1 },
@@ -377,25 +440,42 @@ function renderMeasurementsPdf(doc, examType, margin, contentW, pageW, pageH, y,
       }
     }
   } else if (examType === "abdominal") {
-    var ad = typeof getAbdominalData === "function" ? getAbdominalData() : null;
-    if (ad) {
-      var secs2 = [
-        { title: "Liver", obj: ad.liver }, { title: "Gallbladder", obj: ad.gallbladder },
-        { title: "Common bile duct", obj: ad.cbd }, { title: "Pancreas", obj: ad.pancreas },
-        { title: "Spleen", obj: ad.spleen }, { title: "Right kidney", obj: ad.rightKidney },
-        { title: "Left kidney", obj: ad.leftKidney }, { title: "Urinary bladder", obj: ad.bladder }
-      ];
-      for (var s2 = 0; s2 < secs2.length; s2++) {
-        var sec2 = secs2[s2];
-        var rows2 = [];
-        for (var k2 in sec2.obj) if (sec2.obj[k2] && String(sec2.obj[k2]).trim() !== "") rows2.push([k2, sec2.obj[k2]]);
-        if (rows2.length) {
-          doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(30, 58, 138);
-          ensureSpace(5); doc.text(sec2.title, margin, y); y += 4; doc.setTextColor(31, 41, 55);
-          doc.autoTable({ startY: y, head: [], body: rows2, theme: "plain",
+    var abdominalSections = typeof getAbdominalReportSections === "function"
+      ? getAbdominalReportSections()
+      : [];
+    for (var abdominalIndex = 0; abdominalIndex < abdominalSections.length; abdominalIndex++) {
+      var abdominalSection = abdominalSections[abdominalIndex];
+      addSectionTitle(abdominalSection.title);
+      for (var abdominalGroupIndex = 0; abdominalGroupIndex < abdominalSection.groups.length; abdominalGroupIndex++) {
+        var abdominalGroup = abdominalSection.groups[abdominalGroupIndex];
+        if (abdominalGroup.title) {
+          doc.setFontSize(8.5);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(30, 58, 138);
+          ensureSpace(5);
+          doc.text(abdominalGroup.title, margin, y);
+          y += 4;
+          doc.setTextColor(31, 41, 55);
+        }
+        var abdominalRows = abdominalGroup.rows;
+        if (typeof formatReportDimensionRows === "function") {
+          var isRenalDimensions = abdominalSection.title === "Right kidney" || abdominalSection.title === "Left kidney";
+          var isGallbladderDimensions = abdominalSection.title === "Gallbladder" && abdominalGroup.title === "Size and wall";
+          abdominalRows = formatReportDimensionRows(abdominalRows, {
+            allowSingleDimension: isRenalDimensions || isGallbladderDimensions,
+            requireCompleteDimensionsForVolumes: true
+          });
+        }
+        if (abdominalRows.length) {
+          doc.autoTable({
+            startY: y,
+            head: [],
+            body: abdominalRows,
+            theme: "plain",
             styles: { fontSize: 8, cellPadding: 1 },
             columnStyles: { 0: { fontStyle: "bold", textColor: [30, 58, 138], cellWidth: 45 }, 1: { cellWidth: contentW - 45 } },
-            margin: { left: margin, right: margin } });
+            margin: { left: margin, right: margin }
+          });
           y = doc.lastAutoTable.finalY + 2;
         }
       }

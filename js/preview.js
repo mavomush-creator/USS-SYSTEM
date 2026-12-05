@@ -432,6 +432,7 @@ function buildPreviewMeasurementsHtml(examType) {
           var reportRows = formatReportDimensionRows(section.rows, {
             allowSingleDimension: pelvicSingleDimensionSections.indexOf(section.title) >= 0,
             widthAsAp: section.title === "Right Ovary" || section.title === "Left Ovary",
+            textOrder: section.title === "Uterus" || section.title === "Prostate Gland" ? "lengthWidthAp" : "",
             requireCompleteDimensionsForVolumes: true
           });
           html += '<section class="pelvic-report-column"><div class="pelvic-report-organ-title">' + escapeHtml(section.title) +
