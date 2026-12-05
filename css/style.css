@@ -109,5 +109,9 @@ html,body{margin:0;padding:0;font-family:var(--font-main);background:var(--color
 .pelvic-module-hint{margin-bottom:10px}
 .pelvic-field [aria-invalid="true"]{border-color:var(--color-danger);background:#fff7f7}
 .pelvic-organ-section .report-section-title{break-after:avoid}
+.pelvic-measurements{align-items:end}
+.pelvic-measurements .pelvic-calculated-value{min-height:78px}
+.pelvic-conditional{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:8px;border-left:3px solid var(--color-teal);background:var(--color-bg-secondary)}
+@media(max-width:600px){.pelvic-conditional{grid-template-columns:1fr}}
 @media(max-width:900px){.dashboard{grid-template-columns:minmax(0,1fr)}.form-column,.preview-column{min-width:0}}
 @media(max-width:600px){.ob-structured-grid{grid-template-columns:1fr}.ob-check-options{grid-template-columns:1fr 1fr}.ob-structured-card{padding:9px}}

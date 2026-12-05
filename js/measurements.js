@@ -136,6 +136,25 @@ function formatThreeDimensionsFromText(value) {
   return formatThreeDimensions(parts[0], parts[1], parts[2], sourceUnit);
 }
 
+function calculateEllipsoidVolume(length, width, ap, sourceUnit, factor) {
+  var unit = LINEAR_MEASUREMENT_UNITS[sourceUnit] ? sourceUnit : getMeasurementUnit();
+  var dims = [length, width, ap];
+  var canonical = [];
+  for (var i = 0; i < dims.length; i++) {
+    var amount = Number(String(dims[i] == null ? "" : dims[i]).replace(",", "."));
+    if (!isFinite(amount) || amount <= 0) return null;
+    canonical.push(linearToMillimetres(amount, unit));
+  }
+  var volumeCm3 = (canonical[0] * canonical[1] * canonical[2] / 1000) *
+    (factor == null ? 0.523 : factor);
+  return isFinite(volumeCm3) && volumeCm3 > 0 ? volumeCm3 : null;
+}
+
+function formatCalculatedVolume(volumeCm3) {
+  if (!isFinite(volumeCm3) || volumeCm3 <= 0) return "";
+  return volumeCm3.toFixed(2).replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1") + " cm³";
+}
+
 function hasCompleteThreeDimensions(length, ap, transverse) {
   var values = [length, ap, transverse];
   for (var i = 0; i < values.length; i++) {

@@ -3,6 +3,44 @@
    js/pelvic.js - Pelvic Ultrasound Module (Female & Male Protocols)
    ========================================================================== */
 
+var pelvicRepeaters = { fibroids: [], rightOvarianLesions: [], leftOvarianLesions: [] };
+
+function pelvicTooltip(text) {
+  return '<span class="abd-tooltip" tabindex="0" aria-label="Information" aria-expanded="false"><span aria-hidden="true">i</span><span class="abd-tooltip-bubble">' +
+    escapeHtml(text) + '</span></span>';
+}
+
+function pelvicSelect(id, label, options, tooltip, selectedValue) {
+  var html = '<div class="form-field pelvic-field"><label for="' + id + '">' + escapeHtml(label) +
+    (tooltip ? pelvicTooltip(tooltip) : "") + '</label><select id="' + id + '"><option value="">-- Select --</option>';
+  options.forEach(function (option) {
+    html += '<option value="' + escapeHtml(option) + '"' + (String(selectedValue || "") === option ? " selected" : "") +
+      '>' + escapeHtml(option) + '</option>';
+  });
+  html += '</select></div>';
+  return html;
+}
+
+function pelvicNumber(id, label, tooltip, value, suffix) {
+  return '<div class="form-field pelvic-field"><label for="' + id + '">' + escapeHtml(label) +
+    (tooltip ? pelvicTooltip(tooltip) : "") + '</label><input type="number" min="0" step="any" id="' + id + '" value="' +
+    escapeHtml(value == null ? "" : value) + '"' + (suffix ? ' aria-describedby="' + id + '-unit"' : "") + ' />' +
+    (suffix ? '<span id="' + id + '-unit" class="pelvic-unit-hint">' + escapeHtml(suffix) + '</span>' : "") + '</div>';
+}
+
+function pelvicText(id, label, tooltip, value, placeholder) {
+  return '<div class="form-field pelvic-field"><label for="' + id + '">' + escapeHtml(label) +
+    (tooltip ? pelvicTooltip(tooltip) : "") + '</label><input type="text" id="' + id + '" value="' +
+    escapeHtml(value == null ? "" : value) + '"' + (placeholder ? ' placeholder="' + escapeHtml(placeholder) + '"' : "") + ' /></div>';
+}
+
+function pelvicTextArea(id, label, tooltip, value, placeholder) {
+  return '<div class="form-field pelvic-field"><label for="' + id + '">' + escapeHtml(label) +
+    (tooltip ? pelvicTooltip(tooltip) : "") + '</label><textarea id="' + id + '" rows="3"' +
+    (placeholder ? ' placeholder="' + escapeHtml(placeholder) + '"' : "") + '>' + escapeHtml(value == null ? "" : value) +
+    '</textarea></div>';
+}
+
 function renderPelvicModule(container) {
   container = container || document.getElementById("examModuleContainer");
   if (!container) return;
@@ -18,164 +56,433 @@ function renderPelvicModule(container) {
 // FEMALE PELVIC MODULE
 // --------------------------------------------------------------------------
 function renderFemalePelvicModule(container) {
-  var html = `
-    <div class="module-section">
-      <h3 class="module-subtitle">Uterus</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Visualisation</label><select id="pelvic_u_visualisation"><option value="">-- Select --</option><option>Well visualised</option><option>Partially visualised</option><option>Not adequately visualised</option><option>Not visualised</option></select></div>
-        <div class="form-field"><label>Position</label><input type="text" id="pelvic_u_pos" placeholder="e.g. Anteverted, Retroverted" /></div>
-        <div class="form-field"><label>Size (L x W x AP mm)</label><input type="text" id="pelvic_u_size" placeholder="e.g. 75 x 42 x 35 mm" /></div>
-        <div class="form-field"><label>Calculated volume (cm³)</label><input type="text" id="pelvic_u_vol" placeholder="e.g. 48.5 cm³" /></div>
-        <div class="form-field"><label>Shape / Contour</label><input type="text" id="pelvic_u_shape" placeholder="e.g. Normal, Regular" /></div>
-        <div class="form-field"><label>Myometrium</label><input type="text" id="pelvic_u_myo" placeholder="e.g. Homogeneous, Fibroid noted" /></div>
-        <div class="form-field"><label>Endometrial Thickness (mm)</label><input type="text" id="pelvic_u_endo" placeholder="e.g. 6.2 mm" /></div>
-        <div class="form-field"><label>Other Uterine Findings</label><input type="text" id="pelvic_u_other" /></div>
-      </div>
-    </div>
+  var unit = LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation;
+  var html = '<div class="module-section"><h3 class="module-subtitle">Uterus</h3><div class="form-grid">' +
+    pelvicSelect("pelvic_u_visualisation","Visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],"Record whether the uterus was adequately seen.") +
+    pelvicSelect("pelvic_u_pos","Position",["Anteverted","Retroverted","Axial","Midline","Other"],"Uterine orientation.") +
+    pelvicSelect("pelvic_u_shape","Shape",["Normal","Bulky","Enlarged","Distorted","Other"],"Overall uterine shape.") +
+    pelvicSelect("pelvic_u_myo","Myometrial echotexture",["Homogeneous","Heterogeneous","Coarsened","Other"],"Overall myometrial appearance.") +
+    pelvicSelect("pelvic_u_lesion","Myometrial lesions",["None seen","Present","Suspected","Not assessed"],"Select whether a focal myometrial lesion is identified.") +
+    pelvicText("pelvic_u_endo","Endometrial thickness", "Endometrial thickness is context-dependent; assess relative to menstrual or menopausal status.", val("pelvic_u_endo"), "e.g. 6.2 mm") +
+    pelvicTextArea("pelvic_u_other","Additional uterine observations","Describe additional uterine findings.",val("pelvic_u_other")) +
+    '</div><div class="form-grid pelvic-measurements">' +
+    pelvicNumber("pelvic_u_length","Length","Length of the uterus.",val("pelvic_u_length"),unit) +
+    pelvicNumber("pelvic_u_ap","AP diameter","Anteroposterior uterine diameter.",val("pelvic_u_ap"),unit) +
+    pelvicNumber("pelvic_u_transverse","Transverse diameter","Transverse uterine diameter.",val("pelvic_u_transverse"),unit) +
+    '<div class="form-field pelvic-calculated-value"><label>Calculated uterine volume</label><output id="pelvic_u_vol_output">-</output></div>' +
+    '</div></div>';
 
-    <div class="module-section">
-      <h3 class="module-subtitle">Endometrium</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Menstrual status</label><select id="pelvic_em_status"><option value="">-- Select --</option><option>Premenopausal</option><option>Perimenopausal</option><option>Postmenopausal</option><option>Not specified</option></select></div>
-        <div class="form-field"><label>Visualisation</label><select id="pelvic_em_visualisation"><option value="">-- Select --</option><option>Well visualised</option><option>Partially visualised</option><option>Not adequately visualised</option><option>Not visualised</option></select></div>
-        <div class="form-field"><label>Thickness (mm)</label><input type="text" id="pelvic_em_thickness" placeholder="e.g. 6.2 mm" /></div>
-        <div class="form-field"><label>Appearance</label><input type="text" id="pelvic_em_appearance" placeholder="Homogeneous, regular, polyp, fluid" /></div>
-        <div class="form-field"><label>Abnormalities / other findings</label><textarea id="pelvic_em_other" rows="2"></textarea></div>
-      </div>
-    </div>
+  html += '<div class="module-section pelvic-repeater"><h3 class="module-subtitle">Fibroids / Leiomyomas</h3>' +
+    '<button type="button" class="btn-secondary btn-sm" id="addPelvicFibroid">Add Fibroid</button><div id="pelvicFibroids"></div></div>';
 
-    <div class="module-section">
-      <h3 class="module-subtitle">Cervix</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Visualisation</label><select id="pelvic_cx_visualisation"><option value="">-- Select --</option><option>Well visualised</option><option>Partially visualised</option><option>Not adequately visualised</option><option>Not visualised</option></select></div>
-        <div class="form-field"><label>Length (mm)</label><input type="text" id="pelvic_cx_length" /></div>
-        <div class="form-field"><label>AP diameter (mm)</label><input type="text" id="pelvic_cx_ap" /></div>
-        <div class="form-field"><label>Echotexture / canal</label><input type="text" id="pelvic_cx_echo" /></div>
-        <div class="form-field"><label>Abnormalities / other findings</label><textarea id="pelvic_cx_other" rows="2"></textarea></div>
-      </div>
-    </div>
+  html += '<div class="module-section"><h3 class="module-subtitle">Endometrium</h3><div class="form-grid">' +
+    pelvicSelect("pelvic_em_status","Menstrual status",["Premenopausal","Perimenopausal","Postmenopausal","Not specified"],"Clinical context for interpretation.") +
+    pelvicSelect("pelvic_em_visualisation","Visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],"Whether the endometrium was adequately seen.") +
+    pelvicSelect("pelvic_em_appearance","Appearance",["Homogeneous","Heterogeneous","Thickened","Thin","Irregular","Other"],"Endometrial appearance.") +
+    pelvicNumber("pelvic_em_thickness","Thickness","Measured endometrial thickness.",val("pelvic_em_thickness"),"mm") +
+    pelvicSelect("pelvic_em_fluid","Endometrial cavity fluid",["None","Present","Not assessed"],"Fluid within the endometrial cavity.") +
+    pelvicSelect("pelvic_em_polyps","Polyps",["None seen","Present","Suspected"],"Endometrial focal lesions.") +
+    pelvicSelect("pelvic_em_focal","Focal lesions",["None seen","Present","Suspected"],"Other focal endometrial abnormality.") +
+    pelvicTextArea("pelvic_em_other","Additional description","Add details not covered above.",val("pelvic_em_other")) +
+    '</div></div>';
 
-    <div class="module-section">
-      <h3 class="module-subtitle">Right Ovary</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Visualisation</label><select id="pelvic_ro_visualisation"><option value="">-- Select --</option><option>Well visualised</option><option>Partially visualised</option><option>Not adequately visualised</option><option>Not visualised</option></select></div>
-        <div class="form-field"><label>Position</label><input type="text" id="pelvic_ro_position" /></div>
-        <div class="form-field"><label>Dimensions (mm)</label><input type="text" id="pelvic_ro_dim" placeholder="e.g. 28 x 18 mm" /></div>
-        <div class="form-field"><label>Volume (cm³)</label><input type="text" id="pelvic_ro_vol" /></div>
-        <div class="form-field"><label>Appearance / Follicles</label><input type="text" id="pelvic_ro_app" placeholder="e.g. Normal follicular pattern" /></div>
-        <div class="form-field"><label>Other Findings</label><input type="text" id="pelvic_ro_other" /></div>
-      </div>
-    </div>
+  html += '<div class="module-section"><h3 class="module-subtitle">Cervix</h3><div class="form-grid">' +
+    pelvicSelect("pelvic_cx_visualisation","Visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],"Whether the cervix was adequately seen.") +
+    pelvicNumber("pelvic_cx_length","Length","Cervical length when assessed.",val("pelvic_cx_length"),unit) +
+    pelvicNumber("pelvic_cx_ap","AP diameter","Anteroposterior cervical diameter.",val("pelvic_cx_ap"),unit) +
+    pelvicSelect("pelvic_cx_echo","Echotexture",["Homogeneous","Heterogeneous","Other"],"Cervical tissue appearance.") +
+    pelvicSelect("pelvic_cx_canal","Cervical canal",["Normal","Distended","Irregular","Other"],"Appearance of the endocervical canal.") +
+    pelvicSelect("pelvic_cx_nabothian","Nabothian cysts",["None seen","Present","Suspected"],"Small benign cervical mucus cysts.") +
+    pelvicSelect("pelvic_cx_polyp","Cervical polyp",["None seen","Present","Suspected"],"Focal cervical polypoid lesion.") +
+    pelvicSelect("pelvic_cx_mass","Cervical mass",["None seen","Present","Suspected"],"Any focal cervical mass.") +
+    pelvicTextArea("pelvic_cx_other","Additional observations","Describe additional cervical findings.",val("pelvic_cx_other")) +
+    '</div></div>';
 
-    <div class="module-section">
-      <h3 class="module-subtitle">Left Ovary</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Visualisation</label><select id="pelvic_lo_visualisation"><option value="">-- Select --</option><option>Well visualised</option><option>Partially visualised</option><option>Not adequately visualised</option><option>Not visualised</option></select></div>
-        <div class="form-field"><label>Position</label><input type="text" id="pelvic_lo_position" /></div>
-        <div class="form-field"><label>Dimensions (mm)</label><input type="text" id="pelvic_lo_dim" placeholder="e.g. 26 x 16 mm" /></div>
-        <div class="form-field"><label>Volume (cm³)</label><input type="text" id="pelvic_lo_vol" /></div>
-        <div class="form-field"><label>Appearance / Follicles</label><input type="text" id="pelvic_lo_app" placeholder="e.g. Normal follicular pattern" /></div>
-        <div class="form-field"><label>Other Findings</label><input type="text" id="pelvic_lo_other" /></div>
-      </div>
-    </div>
+  html += '<div class="module-section"><h3 class="module-subtitle">Right Ovary</h3>';
+  html += pelvicOvaryHtml("right");
+  html += '<button type="button" class="btn-secondary btn-sm add-ovarian-lesion" data-side="right">Add Right Ovarian Lesion</button><div id="rightOvarianLesions"></div></div>';
 
-    <div class="module-section">
-      <h3 class="module-subtitle">Adnexa</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Right Adnexa</label><textarea id="pelvic_adn_r" rows="2" placeholder="Normal appearance, mass, hydrosalpinx, not assessed"></textarea></div>
-        <div class="form-field"><label>Left Adnexa</label><textarea id="pelvic_adn_l" rows="2" placeholder="Normal appearance, mass, hydrosalpinx, not assessed"></textarea></div>
-      </div>
-    </div>
+  html += '<div class="module-section"><h3 class="module-subtitle">Left Ovary</h3>';
+  html += pelvicOvaryHtml("left");
+  html += '<button type="button" class="btn-secondary btn-sm add-ovarian-lesion" data-side="left">Add Left Ovarian Lesion</button><div id="leftOvarianLesions"></div></div>';
 
-    <div class="module-section">
-      <h3 class="module-subtitle">Urinary Bladder Assessment</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Distension / Distensibility</label><input type="text" id="pelvic_b_dist" placeholder="Well distended" /></div>
-        <div class="form-field"><label>Wall Thickness & Contour</label><input type="text" id="pelvic_b_wall" placeholder="Smooth, normal thickness (<3mm)" /></div>
-        <div class="form-field"><label>Lumen / Content</label><input type="text" id="pelvic_b_lumen" placeholder="Anechoic, clear, no calculi/mass" /></div>
-        <div class="form-field"><label>Post-Void Residual (PVR)</label><input type="text" id="pelvic_b_pvr" placeholder="Insignificant / Negligible" /></div>
-      </div>
-    </div>
+  html += '<div class="module-section"><h3 class="module-subtitle">Adnexa</h3><div class="form-grid">' +
+    pelvicSelect("pelvic_adn_r_visualisation","Right adnexal visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],"Whether the right adnexa was adequately seen.") +
+    pelvicSelect("pelvic_adn_r_appearance","Right adnexal appearance",["Normal","Abnormal","Mass present","Not assessed"],"Right adnexal sonographic appearance.") +
+    pelvicSelect("pelvic_adn_r_mass","Right adnexal mass",["None seen","Present","Suspected","Not assessed"],"Adnexal lesion status.") +
+    pelvicSelect("pelvic_adn_r_hydrosalpinx","Right hydrosalpinx",["Absent","Present","Suspected","Not assessed"],"Fluid-filled dilated fallopian tube.") +
+    pelvicSelect("pelvic_adn_l_visualisation","Left adnexal visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],"Whether the left adnexa was adequately seen.") +
+    pelvicSelect("pelvic_adn_l_appearance","Left adnexal appearance",["Normal","Abnormal","Mass present","Not assessed"],"Left adnexal sonographic appearance.") +
+    pelvicSelect("pelvic_adn_l_mass","Left adnexal mass",["None seen","Present","Suspected","Not assessed"],"Adnexal lesion status.") +
+    pelvicSelect("pelvic_adn_l_hydrosalpinx","Left hydrosalpinx",["Absent","Present","Suspected","Not assessed"],"Fluid-filled dilated fallopian tube.") +
+    pelvicTextArea("pelvic_adn_r","Right adnexal observations","Describe right adnexal findings.",val("pelvic_adn_r")) +
+    pelvicTextArea("pelvic_adn_l","Left adnexal observations","Describe left adnexal findings.",val("pelvic_adn_l")) +
+    '</div></div>';
 
-    <div class="module-section">
-      <h3 class="module-subtitle">Pouch of Douglas & Pelvic Cavity</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Free Fluid</label><select id="pelvic_pod_fluid"><option value="">-- Select --</option><option>None</option><option>Minimal free fluid</option><option>Moderate free fluid</option><option>Large amount of free fluid</option><option>Loculated fluid</option><option>Complex fluid</option></select></div>
-        <div class="form-field"><label>Fluid depth (mm)</label><input type="text" id="pelvic_pod_depth" /></div>
-        <div class="form-field"><label>Additional Findings</label><input type="text" id="pelvic_add" /></div>
-      </div>
-    </div>
-  `;
+  html += pelvicFemaleBladderHtml();
+  html += '<div class="module-section"><h3 class="module-subtitle">Pouch of Douglas</h3><div class="form-grid">' +
+    pelvicSelect("pelvic_pod_fluid","Free fluid",["None","Trace","Mild","Moderate","Large","Not assessed"],"Fluid depth and appearance should be described if present.") +
+    pelvicNumber("pelvic_pod_depth","Fluid depth","Depth of free fluid.",val("pelvic_pod_depth"),"mm") +
+    pelvicSelect("pelvic_pod_appearance","Appearance",["Anechoic","Low-level echoes","Complex","Other"],"Sonographic appearance of fluid.") +
+    pelvicTextArea("pelvic_pod_other","Additional observations","Describe additional pouch findings.",val("pelvic_pod_other")) +
+    '</div></div>';
+  html += '<div class="module-section"><h3 class="module-subtitle">Additional Pelvic Observations</h3>' +
+    pelvicTextArea("pelvic_add","Additional findings","Add observations that do not fit an organ section.",val("pelvic_add")) + '</div>';
   container.innerHTML = html;
   bindModuleInputs();
+}
+
+function pelvicOvaryHtml(side) {
+  var prefix = side === "right" ? "pelvic_ro" : "pelvic_lo";
+  var title = side === "right" ? "Right" : "Left";
+  var unit = LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation;
+  var html = '<div class="form-grid">';
+  html += pelvicSelect(prefix + "_visualisation","Visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],title + " ovary visualisation.");
+  html += pelvicSelect(prefix + "_position","Position",["Normal anatomical position","High position","Low position","Other"],"Ovarian position.");
+  html += pelvicSelect(prefix + "_echo","Echotexture",["Normal","Homogeneous","Heterogeneous","Other"],"Ovarian parenchymal appearance.");
+  html += pelvicSelect(prefix + "_follicles","Follicles",["Normal follicular appearance","Multiple follicles","Dominant follicle","Other"],"Follicular appearance.");
+  html += pelvicSelect(prefix + "_lesion","Lesions",["None seen","Simple cyst","Haemorrhagic cyst","Complex cyst","Endometrioma","Dermoid","Solid lesion","Other"],"Select the dominant ovarian finding.");
+  html += pelvicTextArea(prefix + "_other","Additional observations","Describe other right or left ovarian findings.",val(prefix + "_other"));
+  html += '</div><div class="form-grid pelvic-measurements">';
+  html += pelvicNumber(prefix + "_length","Length","Ovarian length.",val(prefix + "_length"),unit);
+  html += pelvicNumber(prefix + "_ap","AP diameter","Ovarian anteroposterior diameter.",val(prefix + "_ap"),unit);
+  html += pelvicNumber(prefix + "_transverse","Transverse diameter","Ovarian transverse diameter.",val(prefix + "_transverse"),unit);
+  html += '<div class="form-field pelvic-calculated-value"><label>Calculated ovarian volume</label><output id="' + prefix + '_vol_output">-</output></div>';
+  html += '</div>';
+  return html;
+}
+
+function pelvicFemaleBladderHtml() {
+  var html = '<div class="module-section"><h3 class="module-subtitle">Urinary Bladder</h3><div class="form-grid">';
+  html += pelvicSelect("pelvic_b_visualisation","Visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],"Whether the bladder was adequately seen.");
+  html += pelvicSelect("pelvic_b_dist","Distension",["Well distended","Adequately distended","Under-distended","Over-distended"],"Bladder filling affects wall thickness assessment.");
+  html += pelvicNumber("pelvic_b_wall_thickness","Wall thickness","Measure the bladder wall with the bladder appropriately distended.",val("pelvic_b_wall_thickness"),"mm");
+  html += pelvicSelect("pelvic_b_wall_contour","Wall contour",["Smooth","Irregular","Trabeculated","Other"],"Bladder wall contour.");
+  html += pelvicSelect("pelvic_b_lumen","Lumen",["Anechoic","Internal echoes","Debris","Clots","Other"],"Bladder lumen appearance.");
+  html += pelvicSelect("pelvic_b_calculus","Calculi",["None seen","Present","Suspected","Not assessed"],"Bladder calculi status.");
+  html += pelvicSelect("pelvic_b_mass","Masses",["None seen","Present","Suspected","Not assessed"],"Bladder mass status.");
+  html += '<div class="pelvic-conditional" data-show-for="pelvic_b_calculus" data-show-values="Present,Suspected">' +
+    pelvicText("pelvic_b_calculus_location","Calculus location","Location of bladder calculus.",val("pelvic_b_calculus_location")) +
+    pelvicNumber("pelvic_b_calculus_size","Calculus size","Maximum calculus size.",val("pelvic_b_calculus_size"),"mm") +
+    pelvicTextArea("pelvic_b_calculus_description","Calculus description","Describe number and sonographic features.",val("pelvic_b_calculus_description")) +
+    '</div>';
+  html += '<div class="pelvic-conditional" data-show-for="pelvic_b_mass" data-show-values="Present,Suspected">' +
+    pelvicText("pelvic_b_mass_location","Mass location","Location of bladder mass.",val("pelvic_b_mass_location")) +
+    pelvicText("pelvic_b_mass_dimensions","Mass dimensions","Length × width × AP.",val("pelvic_b_mass_dimensions"),"e.g. 25 × 18 × 12 mm") +
+    pelvicTextArea("pelvic_b_mass_description","Mass description","Describe wall attachment and appearance.",val("pelvic_b_mass_description")) +
+    '</div>';
+  html += pelvicNumber("pelvic_b_prevoid","Pre-void volume","Urine volume before voiding.",val("pelvic_b_prevoid"),"mL");
+  html += pelvicNumber("pelvic_b_pvr","Post-void residual","Urine remaining after voiding.",val("pelvic_b_pvr"),"mL");
+  html += pelvicTextArea("pelvic_b_other","Additional bladder observations","Describe abnormal bladder findings.",val("pelvic_b_other"));
+  html += '</div></div>';
+  return html;
+}
+
+function renderPelvicRepeaters() {
+  renderFibroidRepeaters();
+  renderOvarianLesionRepeaters("right");
+  renderOvarianLesionRepeaters("left");
+}
+
+function renderFibroidRepeaters() {
+  var container = document.getElementById("pelvicFibroids");
+  if (!container) return;
+  var unit = LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation;
+  var html = "";
+  pelvicRepeaters.fibroids.forEach(function (fibroid, index) {
+    html += '<fieldset class="pelvic-lesion-card"><legend>Fibroid ' + (index + 1) + '</legend><div class="form-grid">';
+    html += pelvicSelect("pelvic_fibroid_" + index + "_location","Location",["Fundal","Anterior wall","Posterior wall","Right lateral wall","Left lateral wall","Cervical","Other"],"Fibroid location.");
+    html += pelvicSelect("pelvic_fibroid_" + index + "_type","Type",["Intramural","Submucosal","Subserosal","Pedunculated","Other"],"Relationship to the myometrium.");
+    html += pelvicNumber("pelvic_fibroid_" + index + "_length","Length","Fibroid length.",fibroid.length,unit);
+    html += pelvicNumber("pelvic_fibroid_" + index + "_ap","AP diameter","Fibroid anteroposterior diameter.",fibroid.ap,unit);
+    html += pelvicNumber("pelvic_fibroid_" + index + "_transverse","Transverse diameter","Fibroid transverse diameter.",fibroid.transverse,unit);
+    html += '<div class="form-field pelvic-calculated-value"><label>Calculated volume</label><output id="pelvic_fibroid_' + index + '_volume">-</output></div>';
+    html += pelvicTextArea("pelvic_fibroid_" + index + "_description","Description","Describe echotexture and additional features.",fibroid.description);
+    html += '</div><button type="button" class="btn-danger btn-sm remove-pelvic-fibroid" data-index="' + index + '">Remove Fibroid</button></fieldset>';
+  });
+  container.innerHTML = html;
+  bindPelvicRepeaterEvents();
+  updatePelvicRepeaterVolumes();
+}
+
+function renderOvarianLesionRepeaters(side) {
+  var container = document.getElementById(side + "OvarianLesions");
+  if (!container) return;
+  var unit = LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation;
+  var lesions = side === "right" ? pelvicRepeaters.rightOvarianLesions : pelvicRepeaters.leftOvarianLesions;
+  var html = "";
+  lesions.forEach(function (lesion, index) {
+    var prefix = "pelvic_" + side + "_lesion_" + index;
+    html += '<fieldset class="pelvic-lesion-card"><legend>' + (side === "right" ? "Right" : "Left") + ' ovarian lesion ' + (index + 1) + '</legend><div class="form-grid">';
+    html += pelvicSelect(prefix + "_type","Lesion type",["Simple cyst","Haemorrhagic cyst","Complex cyst","Endometrioma","Dermoid","Solid lesion","Other"],"Dominant lesion type.");
+    html += pelvicNumber(prefix + "_length","Length","Lesion length.",lesion.length,unit);
+    html += pelvicNumber(prefix + "_ap","AP diameter","Lesion anteroposterior diameter.",lesion.ap,unit);
+    html += pelvicNumber(prefix + "_transverse","Transverse diameter","Lesion transverse diameter.",lesion.transverse,unit);
+    html += pelvicText(prefix + "_location","Location","Location within or relative to the ovary.",lesion.location);
+    html += pelvicTextArea(prefix + "_description","Description","Wall, septations, contents and solid components.",lesion.description);
+    html += '<div class="form-field pelvic-calculated-value"><label>Calculated volume</label><output id="' + prefix + '_volume">-</output></div>';
+    html += '</div><button type="button" class="btn-danger btn-sm remove-ovarian-lesion" data-side="' + side + '" data-index="' + index + '">Remove Lesion</button></fieldset>';
+  });
+  container.innerHTML = html;
+  bindPelvicRepeaterEvents();
+  updatePelvicRepeaterVolumes();
 }
 
 // --------------------------------------------------------------------------
 // MALE PELVIC MODULE
 // --------------------------------------------------------------------------
 function renderMalePelvicModule(container) {
-  var html = `
-    <div class="module-section">
-      <h3 class="module-subtitle">Urinary Bladder Assessment</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Visualisation</label><select id="mpelvic_b_visualisation"><option value="">-- Select --</option><option>Visualised</option><option>Not visualised</option><option>Poorly visualised</option></select></div>
-        <div class="form-field"><label>Distension</label><input type="text" id="mpelvic_b_dist" placeholder="Well distended" /></div>
-        <div class="form-field"><label>Wall Thickness & Contour</label><input type="text" id="mpelvic_b_wall" placeholder="Smooth, < 3 mm" /></div>
-        <div class="form-field"><label>Lumen / Calculi / Masses</label><input type="text" id="mpelvic_b_lumen" placeholder="Anechoic, clear of calculi/debris" /></div>
-        <div class="form-field"><label>Pre-Void Volume (mL)</label><input type="text" id="mpelvic_b_prevol" placeholder="e.g. 350 mL" /></div>
-        <div class="form-field"><label>Post-Void Residual (PVR mL)</label><input type="text" id="mpelvic_b_pvr" placeholder="e.g. 15 mL (Insignificant)" /></div>
-      </div>
-    </div>
+  var unit = LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation;
+  var html = '<div class="module-section"><h3 class="module-subtitle">Urinary Bladder Assessment</h3><div class="form-grid">' +
+    pelvicSelect("mpelvic_b_visualisation","Visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],"Do not report a normal bladder if it was not adequately seen.") +
+    pelvicSelect("mpelvic_b_dist","Distension",["Well distended","Adequately distended","Under-distended","Over-distended"],"Bladder filling affects wall thickness.") +
+    pelvicNumber("mpelvic_b_wall_thickness","Wall thickness","Bladder wall thickness depends on distension.",val("mpelvic_b_wall_thickness"),"mm") +
+    pelvicSelect("mpelvic_b_wall_contour","Wall contour",["Smooth","Irregular","Trabeculated","Other"],"Bladder wall contour.") +
+    pelvicSelect("mpelvic_b_lumen","Lumen",["Anechoic","Internal echoes","Debris","Clots","Other"],"Bladder lumen appearance.") +
+    pelvicSelect("mpelvic_b_calculus","Calculi",["None seen","Present","Suspected","Not assessed"],"Bladder calculi status.") +
+    pelvicSelect("mpelvic_b_mass","Masses",["None seen","Present","Suspected","Not assessed"],"Bladder mass status.") +
+    '<div class="pelvic-conditional" data-show-for="mpelvic_b_calculus" data-show-values="Present,Suspected">' +
+    pelvicText("mpelvic_b_calculus_location","Calculus location","Location of bladder calculus.",val("mpelvic_b_calculus_location")) +
+    pelvicNumber("mpelvic_b_calculus_size","Calculus size","Maximum calculus size.",val("mpelvic_b_calculus_size"),"mm") +
+    pelvicTextArea("mpelvic_b_calculus_description","Calculus description","Describe number and sonographic features.",val("mpelvic_b_calculus_description")) +
+    '</div><div class="pelvic-conditional" data-show-for="mpelvic_b_mass" data-show-values="Present,Suspected">' +
+    pelvicText("mpelvic_b_mass_location","Mass location","Location of bladder mass.",val("mpelvic_b_mass_location")) +
+    pelvicText("mpelvic_b_mass_dimensions","Mass dimensions","Length × width × AP.",val("mpelvic_b_mass_dimensions"),"e.g. 25 × 18 × 12 mm") +
+    pelvicTextArea("mpelvic_b_mass_description","Mass description","Describe wall attachment and appearance.",val("mpelvic_b_mass_description")) +
+    '</div>' +
+    pelvicNumber("mpelvic_b_prevoid","Pre-void volume","Urine volume before voiding.",val("mpelvic_b_prevoid"),"mL") +
+    pelvicNumber("mpelvic_b_pvr","Post-void residual","Urine remaining after voiding.",val("mpelvic_b_pvr"),"mL") +
+    pelvicTextArea("mpelvic_b_other","Additional bladder observations","Describe abnormal findings.",val("mpelvic_b_other")) +
+    '</div></div>';
 
-    <div class="module-section">
-      <h3 class="module-subtitle">Prostate Gland</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Visualisation</label><select id="mpelvic_p_visualisation"><option value="">-- Select --</option><option>Well visualised</option><option>Partially visualised</option><option>Not adequately visualised</option><option>Not visualised</option></select></div>
-        <div class="form-field"><label>Position</label><input type="text" id="mpelvic_p_position" /></div>
-        <div class="form-field"><label>Dimensions (L x W x AP mm)</label><input type="text" id="mpelvic_p_dim" placeholder="e.g. 38 x 42 x 30 mm" /></div>
-        <div class="form-field"><label>Estimated Volume (cm³ / g)</label><input type="text" id="mpelvic_p_vol" placeholder="e.g. 24.5 g (Normal < 30g)" /></div>
-        <div class="form-field"><label>Echotexture</label><input type="text" id="mpelvic_p_echo" placeholder="Homogeneous, finely granular" /></div>
-        <div class="form-field"><label>Capsule / Margins</label><input type="text" id="mpelvic_p_capsule" placeholder="Intact, well-defined" /></div>
-        <div class="form-field"><label>Median Lobe Impression</label><input type="text" id="mpelvic_p_median" placeholder="No intravesical prostatic protrusion" /></div>
-        <div class="form-field"><label>Focal Lesions / Nodules</label><input type="text" id="mpelvic_p_lesion" placeholder="None seen" /></div>
-      </div>
-    </div>
+  html += '<div class="module-section"><h3 class="module-subtitle">Prostate Gland</h3><div class="form-grid">';
+  html += pelvicSelect("mpelvic_p_visualisation","Visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],"Record prostate visualisation separately from findings.") +
+    pelvicText("mpelvic_p_position","Position","Normal anatomical position or Other.",val("mpelvic_p_position"),"Normal anatomical position") +
+    pelvicSelect("mpelvic_p_echo","Echotexture",["Homogeneous","Heterogeneous","Coarsened","Hypoechoic","Hyperechoic","Other"],"Uniformity and brightness of prostate parenchyma.") +
+    pelvicSelect("mpelvic_p_capsule","Capsule / margins",["Well defined and intact","Ill-defined","Irregular","Disrupted","Other"],"Prostatic capsule and borders.") +
+    pelvicSelect("mpelvic_p_median","Median lobe / intravesical protrusion",["No significant intravesical protrusion","Present","Not assessed"],"Protrusion of median lobe tissue into the bladder.") +
+    pelvicSelect("mpelvic_p_lesion","Focal lesions / nodules",["None seen","Present","Suspected","Not assessed"],"No focal finding should be assumed from a normal volume.") +
+    pelvicTextArea("mpelvic_p_other","Additional observations","Describe additional prostate findings.",val("mpelvic_p_other")) +
+    '</div><div class="form-grid pelvic-measurements">' +
+    pelvicNumber("mpelvic_p_length","Length","Prostate length.",val("mpelvic_p_length"),unit) +
+    pelvicNumber("mpelvic_p_width","Width / transverse","Prostate transverse diameter.",val("mpelvic_p_width"),unit) +
+    pelvicNumber("mpelvic_p_ap","Anteroposterior diameter","Prostate anteroposterior diameter.",val("mpelvic_p_ap"),unit) +
+    '<div class="form-field pelvic-calculated-value"><label>Calculated prostate volume</label><output id="mpelvic_p_vol_output">-</output></div>' +
+    '</div></div>';
 
-    <div class="module-section">
-      <h3 class="module-subtitle">Seminal Vesicles</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Right Seminal Vesicle</label><input type="text" id="mpelvic_sv_r" placeholder="Visualisation, appearance, symmetry" /></div>
-        <div class="form-field"><label>Left Seminal Vesicle</label><input type="text" id="mpelvic_sv_l" placeholder="Visualisation, appearance, symmetry" /></div>
-      </div>
-    </div>
+  html += '<div class="module-section"><h3 class="module-subtitle">Seminal Vesicles</h3>';
+  ["right","left"].forEach(function (side) {
+    var prefix = "mpelvic_sv_" + side;
+    html += '<fieldset class="pelvic-lesion-card"><legend>' + (side === "right" ? "Right" : "Left") + ' Seminal Vesicle</legend><div class="form-grid">';
+    html += pelvicSelect(prefix + "_visualisation","Visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],"Side-specific seminal vesicle visualisation.");
+    html += pelvicSelect(prefix + "_appearance","Appearance",["Normal","Abnormal","Not assessed"],"Seminal vesicle appearance.");
+    html += pelvicSelect(prefix + "_symmetry","Symmetry",["Symmetrical","Asymmetrical","Not assessed"],"Compare right and left appearance.");
+    html += pelvicSelect(prefix + "_dilatation","Dilatation",["Absent","Present","Not assessed"],"Seminal vesicle dilatation.");
+    html += pelvicSelect(prefix + "_cyst","Cystic lesion",["None seen","Present","Suspected"],"Side-specific cystic lesion.");
+    html += pelvicNumber(prefix + "_length","Length","Seminal vesicle length.",val(prefix + "_length"),unit);
+    html += pelvicNumber(prefix + "_ap","AP diameter","Seminal vesicle AP diameter.",val(prefix + "_ap"),unit);
+    html += pelvicTextArea(prefix + "_other","Additional description","Describe side-specific findings.",val(prefix + "_other"));
+    html += '</div></fieldset>';
+  });
+  html += '</div>';
 
-    <div class="module-section">
-      <h3 class="module-subtitle">Distal Ureters & Pelvic Cavity</h3>
-      <div class="form-grid">
-        <div class="form-field"><label>Right Distal Ureter</label><input type="text" id="mpelvic_ur_r" placeholder="Not visualised / dilatation / calculus" /></div>
-        <div class="form-field"><label>Left Distal Ureter</label><input type="text" id="mpelvic_ur_l" placeholder="Not visualised / dilatation / calculus" /></div>
-        <div class="form-field"><label>Free Fluid / Collections / Pelvic Masses</label><input type="text" id="mpelvic_rvp" placeholder="No free fluid or collection" /></div>
-        <div class="form-field"><label>Additional Findings</label><input type="text" id="mpelvic_add" /></div>
-      </div>
-    </div>
-  `;
+  html += '<div class="module-section"><h3 class="module-subtitle">Distal Ureters</h3>';
+  ["right","left"].forEach(function (side) {
+    var prefix = "mpelvic_ur_" + side;
+    html += '<fieldset class="pelvic-lesion-card"><legend>' + (side === "right" ? "Right" : "Left") + ' Distal Ureter</legend><div class="form-grid">';
+    html += pelvicSelect(prefix + "_visualisation","Visualisation",["Well visualised","Partially visualised","Poorly visualised","Not visualised"],"Non-visualisation is not normality.");
+    html += pelvicSelect(prefix + "_dilatation","Dilatation",["None","Present","Suspected","Not assessed"],"Distal ureter calibre.");
+    html += pelvicSelect(prefix + "_calculus","Calculus",["None seen","Present","Suspected","Not assessed"],"Distal ureter calculus status.");
+    html += pelvicText(prefix + "_location","Location","Location of dilatation or calculus.",val(prefix + "_location"));
+    html += pelvicNumber(prefix + "_size","Size","Measured calculus or dilatation size.",val(prefix + "_size"),unit);
+    html += pelvicTextArea(prefix + "_other","Additional findings","Describe side-specific findings.",val(prefix + "_other"));
+    html += '</div></fieldset>';
+  });
+  html += '</div>';
+
+  html += '<div class="module-section"><h3 class="module-subtitle">Pelvic Cavity</h3><div class="form-grid">' +
+    pelvicSelect("mpelvic_pc_fluid","Free fluid",["None seen","Trace","Mild","Moderate","Large","Not assessed"],"Free-fluid amount.") +
+    pelvicSelect("mpelvic_pc_collections","Collections",["None seen","Present","Suspected","Not assessed"],"Pelvic collection status.") +
+    pelvicSelect("mpelvic_pc_masses","Pelvic masses",["None seen","Present","Suspected","Not assessed"],"Pelvic mass status.") +
+    pelvicText("mpelvic_pc_location","Location","Location of collection or mass.",val("mpelvic_pc_location")) +
+    pelvicText("mpelvic_pc_dimensions","Dimensions","Length × width × AP dimensions.",val("mpelvic_pc_dimensions"),"e.g. 38 × 42 × 30 mm") +
+    pelvicTextArea("mpelvic_pc_other","Additional description","Describe collection or mass appearance.",val("mpelvic_pc_other")) +
+    '</div></div>';
+  html += '<div class="module-section"><h3 class="module-subtitle">Additional Findings</h3>' +
+    pelvicTextArea("mpelvic_add","Additional observations","Add observations not covered above.",val("mpelvic_add")) + '</div>';
   container.innerHTML = html;
   bindModuleInputs();
+}
+
+function getPelvicLinearValues(prefix) {
+  var length = document.getElementById(prefix + "_length");
+  var ap = document.getElementById(prefix + "_ap");
+  var transverse = document.getElementById(prefix + "_transverse") ||
+    (prefix === "mpelvic_p" ? document.getElementById(prefix + "_width") : null);
+  return {
+    length: length ? length.value : "",
+    ap: ap ? ap.value : "",
+    transverse: transverse ? transverse.value : ""
+  };
+}
+
+function updatePelvicCalculatedVolumes() {
+  var unit = getMeasurementUnit();
+  var structures = [
+    { prefix:"pelvic_u", output:"pelvic_u_vol_output", factor:0.523 },
+    { prefix:"pelvic_ro", output:"pelvic_ro_vol_output", factor:0.523 },
+    { prefix:"pelvic_lo", output:"pelvic_lo_vol_output", factor:0.523 },
+    { prefix:"mpelvic_p", output:"mpelvic_p_vol_output", factor:0.52 }
+  ];
+  structures.forEach(function (item) {
+    var values = getPelvicLinearValues(item.prefix);
+    var volumeWidth = item.prefix === "pelvic_ro" || item.prefix === "pelvic_lo" ? values.ap : values.transverse;
+    var volumeAp = item.prefix === "pelvic_ro" || item.prefix === "pelvic_lo" ? values.transverse : values.ap;
+    var volume = calculateEllipsoidVolume(values.length, volumeWidth, volumeAp, unit, item.factor);
+    var output = document.getElementById(item.output);
+    if (output) output.textContent = volume == null ? "-" : formatCalculatedVolume(volume);
+    var legacy = document.getElementById(item.prefix === "pelvic_u" ? "pelvic_u_size" :
+      item.prefix === "pelvic_ro" ? "pelvic_ro_dim" :
+      item.prefix === "pelvic_lo" ? "pelvic_lo_dim" : "mpelvic_p_dim");
+    if (legacy) {
+      var legacyDimensions = item.prefix === "pelvic_ro" || item.prefix === "pelvic_lo"
+        ? [values.length, values.ap, values.transverse]
+        : [values.length, values.transverse, values.ap];
+      legacy.value = legacyDimensions.filter(function (value) { return value !== ""; }).join(" x ");
+    }
+  });
+  updatePelvicRepeaterVolumes();
+}
+
+function updatePelvicRepeaterVolumes() {
+  pelvicRepeaters.fibroids.forEach(function (fibroid, index) {
+    var prefix = "pelvic_fibroid_" + index;
+    var volume = calculateEllipsoidVolume(
+      document.getElementById(prefix + "_length") && document.getElementById(prefix + "_length").value,
+      document.getElementById(prefix + "_transverse") && document.getElementById(prefix + "_transverse").value,
+      document.getElementById(prefix + "_ap") && document.getElementById(prefix + "_ap").value,
+      getMeasurementUnit(), 0.523);
+    var output = document.getElementById(prefix + "_volume");
+    if (output) output.textContent = volume == null ? "-" : formatCalculatedVolume(volume);
+  });
+  ["right","left"].forEach(function (side) {
+    var lesions = side === "right" ? pelvicRepeaters.rightOvarianLesions : pelvicRepeaters.leftOvarianLesions;
+    lesions.forEach(function (lesion, index) {
+      var prefix = "pelvic_" + side + "_lesion_" + index;
+      var volume = calculateEllipsoidVolume(
+        document.getElementById(prefix + "_length") && document.getElementById(prefix + "_length").value,
+        document.getElementById(prefix + "_transverse") && document.getElementById(prefix + "_transverse").value,
+        document.getElementById(prefix + "_ap") && document.getElementById(prefix + "_ap").value,
+        getMeasurementUnit(), 0.523);
+      var output = document.getElementById(prefix + "_volume");
+      if (output) output.textContent = volume == null ? "-" : formatCalculatedVolume(volume);
+    });
+  });
+}
+
+function bindPelvicRepeaterEvents() {
+  document.querySelectorAll(".remove-pelvic-fibroid").forEach(function (button) {
+    button.addEventListener("click", function () {
+      pelvicRepeaters.fibroids.splice(parseInt(this.getAttribute("data-index"), 10), 1);
+      renderFibroidRepeaters();
+      if (typeof updatePreview === "function") updatePreview();
+    });
+  });
+  document.querySelectorAll(".remove-ovarian-lesion").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var side = this.getAttribute("data-side");
+      var list = side === "right" ? pelvicRepeaters.rightOvarianLesions : pelvicRepeaters.leftOvarianLesions;
+      list.splice(parseInt(this.getAttribute("data-index"), 10), 1);
+      renderOvarianLesionRepeaters(side);
+      if (typeof updatePreview === "function") updatePreview();
+    });
+  });
+  document.querySelectorAll("#pelvicFibroids input, #pelvicFibroids select, #pelvicFibroids textarea, " +
+    "#rightOvarianLesions input, #rightOvarianLesions select, #rightOvarianLesions textarea, " +
+    "#leftOvarianLesions input, #leftOvarianLesions select, #leftOvarianLesions textarea").forEach(function (input) {
+      input.addEventListener("input", function () {
+        updatePelvicRepeaterVolumes();
+        if (typeof updatePreview === "function") updatePreview();
+      });
+      input.addEventListener("change", function () {
+        updatePelvicRepeaterVolumes();
+        if (typeof updatePreview === "function") updatePreview();
+      });
+  });
+}
+
+function updatePelvicConditionalFields() {
+  document.querySelectorAll(".pelvic-conditional").forEach(function (wrapper) {
+    var control = document.getElementById(wrapper.getAttribute("data-show-for"));
+    var values = (wrapper.getAttribute("data-show-values") || "").split(",");
+    var show = control && values.indexOf(control.value) >= 0;
+    wrapper.style.display = show ? "grid" : "none";
+  });
 }
 
 function bindModuleInputs() {
   var inputs = document.querySelectorAll("#examModuleContainer input, #examModuleContainer select");
   inputs.forEach(function (inp) {
     inp.addEventListener("input", function () {
+      updatePelvicCalculatedVolumes();
+      updatePelvicConditionalFields();
       if (typeof updatePreview === "function") updatePreview();
     });
     inp.addEventListener("change", function () {
+      updatePelvicCalculatedVolumes();
+      updatePelvicConditionalFields();
       if (typeof updatePreview === "function") updatePreview();
+    });
+  });
+  var addFibroid = document.getElementById("addPelvicFibroid");
+  if (addFibroid) addFibroid.addEventListener("click", function () {
+    pelvicRepeaters.fibroids.push({ length:"", ap:"", transverse:"", location:"", type:"", description:"" });
+    renderFibroidRepeaters();
+  });
+  document.querySelectorAll(".add-ovarian-lesion").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var side = this.getAttribute("data-side");
+      var list = side === "right" ? pelvicRepeaters.rightOvarianLesions : pelvicRepeaters.leftOvarianLesions;
+      list.push({ length:"", ap:"", transverse:"", location:"", description:"", type:"" });
+      renderOvarianLesionRepeaters(side);
+    });
+  });
+  bindPelvicRepeaterEvents();
+  updatePelvicCalculatedVolumes();
+  updatePelvicConditionalFields();
+  renderPelvicRepeaters();
+}
+
+function capturePelvicRepeaters() {
+  pelvicRepeaters.fibroids.forEach(function (fibroid, index) {
+    var prefix = "pelvic_fibroid_" + index;
+    ["location","type","description","length","ap","transverse"].forEach(function (key) {
+      var el = document.getElementById(prefix + "_" + key);
+      if (el) fibroid[key] = el.value;
+    });
+  });
+  ["right","left"].forEach(function (side) {
+    var list = side === "right" ? pelvicRepeaters.rightOvarianLesions : pelvicRepeaters.leftOvarianLesions;
+    list.forEach(function (lesion, index) {
+      var prefix = "pelvic_" + side + "_lesion_" + index;
+      ["type","location","description","length","ap","transverse"].forEach(function (key) {
+        var el = document.getElementById(prefix + "_" + key);
+        if (el) lesion[key] = el.value;
+      });
     });
   });
 }
 
+function pelvicVolumeText(prefix, factor) {
+  var values = getPelvicLinearValues(prefix);
+  var volumeWidth = prefix === "pelvic_ro" || prefix === "pelvic_lo" ? values.ap : values.transverse;
+  var volumeAp = prefix === "pelvic_ro" || prefix === "pelvic_lo" ? values.transverse : values.ap;
+  var volume = calculateEllipsoidVolume(values.length, volumeWidth, volumeAp, getMeasurementUnit(), factor);
+  return volume == null ? "" : formatCalculatedVolume(volume);
+}
+
 function getPelvicData() {
+  capturePelvicRepeaters();
   var sex = (val("patientSex") || "").toLowerCase();
 
   if (sex === "male") {
@@ -184,27 +491,49 @@ function getPelvicData() {
       bladder: {
         "Visualisation": val("mpelvic_b_visualisation"),
         "Distension": val("mpelvic_b_dist"),
-        "Wall Thickness": val("mpelvic_b_wall"),
+        "Wall Thickness": val("mpelvic_b_wall_thickness"),
+        "Wall Contour": val("mpelvic_b_wall_contour"),
         "Lumen / Content": val("mpelvic_b_lumen"),
-        "Pre-Void Volume": val("mpelvic_b_prevol"),
+        "Calculi": val("mpelvic_b_calculus"),
+        "Masses": val("mpelvic_b_mass"),
+        "Calculus details": [val("mpelvic_b_calculus_location"), val("mpelvic_b_calculus_size"), val("mpelvic_b_calculus_description")].filter(Boolean).join("; "),
+        "Mass details": [val("mpelvic_b_mass_location"), val("mpelvic_b_mass_dimensions"), val("mpelvic_b_mass_description")].filter(Boolean).join("; "),
+        "Pre-Void Volume": val("mpelvic_b_prevoid"),
         "Post-Void Residual": val("mpelvic_b_pvr")
       },
       prostate: {
         "Visualisation": val("mpelvic_p_visualisation"),
         "Position": val("mpelvic_p_position"),
-        "Dimensions": val("mpelvic_p_dim"),
-        "Volume": val("mpelvic_p_vol"),
+        "Length": val("mpelvic_p_length"),
+        "Width": val("mpelvic_p_width"),
+        "AP Diameter": val("mpelvic_p_ap"),
+        "Dimensions": [val("mpelvic_p_length"), val("mpelvic_p_width"), val("mpelvic_p_ap")].filter(function (value) { return value !== ""; }).join(" x "),
+        "Volume": pelvicVolumeText("mpelvic_p", 0.52),
         "Echotexture": val("mpelvic_p_echo"),
         "Capsule": val("mpelvic_p_capsule"),
         "Median Lobe Protrusion": val("mpelvic_p_median"),
         "Focal Lesions": val("mpelvic_p_lesion")
       },
       seminalVesicles: {
-        "Right Seminal Vesicle": val("mpelvic_sv_r"),
-        "Left Seminal Vesicle": val("mpelvic_sv_l"),
-        "Right Distal Ureter": val("mpelvic_ur_r"),
-        "Left Distal Ureter": val("mpelvic_ur_l"),
-        "Rectovesical Pouch": val("mpelvic_rvp")
+        "Right Seminal Vesicle": val("mpelvic_sv_right_other") || [
+          val("mpelvic_sv_right_visualisation"), val("mpelvic_sv_right_appearance"),
+          val("mpelvic_sv_right_symmetry"), val("mpelvic_sv_right_dilatation"),
+          val("mpelvic_sv_right_cyst")
+        ].filter(Boolean).join("; "),
+        "Left Seminal Vesicle": val("mpelvic_sv_left_other") || [
+          val("mpelvic_sv_left_visualisation"), val("mpelvic_sv_left_appearance"),
+          val("mpelvic_sv_left_symmetry"), val("mpelvic_sv_left_dilatation"),
+          val("mpelvic_sv_left_cyst")
+        ].filter(Boolean).join("; "),
+        "Right Distal Ureter": [
+          val("mpelvic_ur_right_visualisation"), val("mpelvic_ur_right_dilatation"),
+          val("mpelvic_ur_right_calculus"), val("mpelvic_ur_right_other")
+        ].filter(Boolean).join("; "),
+        "Left Distal Ureter": [
+          val("mpelvic_ur_left_visualisation"), val("mpelvic_ur_left_dilatation"),
+          val("mpelvic_ur_left_calculus"), val("mpelvic_ur_left_other")
+        ].filter(Boolean).join("; "),
+        "Rectovesical Pouch": val("mpelvic_pc_fluid")
       },
       additional: val("mpelvic_add")
     };
@@ -214,8 +543,11 @@ function getPelvicData() {
       uterus: {
         "Visualisation": val("pelvic_u_visualisation"),
         "Position": val("pelvic_u_pos"),
-        "Size": val("pelvic_u_size"),
-        "Volume": val("pelvic_u_vol"),
+        "Length": val("pelvic_u_length"),
+        "AP Diameter": val("pelvic_u_ap"),
+        "Transverse Diameter": val("pelvic_u_transverse"),
+        "Size": [val("pelvic_u_length"), val("pelvic_u_transverse"), val("pelvic_u_ap")].filter(function (value) { return value !== ""; }).join(" x "),
+        "Volume": pelvicVolumeText("pelvic_u", 0.523),
         "Shape": val("pelvic_u_shape"),
         "Myometrium": val("pelvic_u_myo"),
         "Endometrial Thickness": val("pelvic_u_endo"),
@@ -238,16 +570,22 @@ function getPelvicData() {
       rightOvary: {
         "Visualisation": val("pelvic_ro_visualisation"),
         "Position": val("pelvic_ro_position"),
-        "Dimensions": val("pelvic_ro_dim"),
-        "Volume": val("pelvic_ro_vol"),
+        "Length": val("pelvic_ro_length"),
+        "AP Diameter": val("pelvic_ro_ap"),
+        "Transverse Diameter": val("pelvic_ro_transverse"),
+        "Dimensions": [val("pelvic_ro_length"), val("pelvic_ro_ap"), val("pelvic_ro_transverse")].filter(function (value) { return value !== ""; }).join(" x "),
+        "Volume": pelvicVolumeText("pelvic_ro", 0.523),
         "Appearance": val("pelvic_ro_app"),
         "Other": val("pelvic_ro_other")
       },
       leftOvary: {
         "Visualisation": val("pelvic_lo_visualisation"),
         "Position": val("pelvic_lo_position"),
-        "Dimensions": val("pelvic_lo_dim"),
-        "Volume": val("pelvic_lo_vol"),
+        "Length": val("pelvic_lo_length"),
+        "AP Diameter": val("pelvic_lo_ap"),
+        "Transverse Diameter": val("pelvic_lo_transverse"),
+        "Dimensions": [val("pelvic_lo_length"), val("pelvic_lo_ap"), val("pelvic_lo_transverse")].filter(function (value) { return value !== ""; }).join(" x "),
+        "Volume": pelvicVolumeText("pelvic_lo", 0.523),
         "Appearance": val("pelvic_lo_app"),
         "Other": val("pelvic_lo_other")
       },
@@ -256,15 +594,26 @@ function getPelvicData() {
         "Left Adnexa": val("pelvic_adn_l")
       },
       bladder: {
+        "Visualisation": val("pelvic_b_visualisation"),
         "Distension": val("pelvic_b_dist"),
-        "Wall Thickness": val("pelvic_b_wall"),
+        "Wall Thickness": val("pelvic_b_wall_thickness"),
+        "Wall Contour": val("pelvic_b_wall_contour"),
         "Lumen": val("pelvic_b_lumen"),
+        "Calculi": val("pelvic_b_calculus"),
+        "Masses": val("pelvic_b_mass"),
+        "Calculus details": [val("pelvic_b_calculus_location"), val("pelvic_b_calculus_size"), val("pelvic_b_calculus_description")].filter(Boolean).join("; "),
+        "Mass details": [val("pelvic_b_mass_location"), val("pelvic_b_mass_dimensions"), val("pelvic_b_mass_description")].filter(Boolean).join("; "),
+        "Pre-Void Volume": val("pelvic_b_prevoid"),
         "Post-Void Residual": val("pelvic_b_pvr")
       },
       pod: {
         "Free Fluid": val("pelvic_pod_fluid"),
-        "Fluid Depth": val("pelvic_pod_depth")
+        "Fluid Depth": val("pelvic_pod_depth"),
+        "Appearance": val("pelvic_pod_appearance")
       },
+      fibroids: JSON.parse(JSON.stringify(pelvicRepeaters.fibroids)),
+      rightOvarianLesions: JSON.parse(JSON.stringify(pelvicRepeaters.rightOvarianLesions)),
+      leftOvarianLesions: JSON.parse(JSON.stringify(pelvicRepeaters.leftOvarianLesions)),
       additional: val("pelvic_add")
     };
   }
@@ -297,6 +646,33 @@ function getPelvicReportSections() {
     addSection("Adnexa", data.adnexa);
     addSection("Urinary Bladder Assessment", data.bladder);
     addSection("Pouch of Douglas", data.pod);
+    if (data.fibroids) data.fibroids.forEach(function (fibroid, index) {
+      if (!fibroid.type && !fibroid.location && !fibroid.length && !fibroid.ap && !fibroid.transverse) return;
+      var rows = [];
+      if (fibroid.location) rows.push(["Location", fibroid.location]);
+      if (fibroid.type) rows.push(["Type", fibroid.type]);
+      var formatted = formatThreeDimensions(fibroid.length, fibroid.ap, fibroid.transverse, getMeasurementUnit());
+      if (formatted) rows.push(["Dimensions", formatted]);
+      var volume = calculateEllipsoidVolume(fibroid.length, fibroid.transverse, fibroid.ap, getMeasurementUnit(), 0.523);
+      if (volume != null) rows.push(["Calculated volume", formatCalculatedVolume(volume)]);
+      if (fibroid.description) rows.push(["Description", fibroid.description]);
+      if (rows.length) sections.push({ title:"Fibroid " + (index + 1), rows:rows });
+    });
+    ["rightOvarianLesions","leftOvarianLesions"].forEach(function (key) {
+      var sideLabel = key === "rightOvarianLesions" ? "Right" : "Left";
+      if (data[key]) data[key].forEach(function (lesion, index) {
+        if (!lesion.type && !lesion.location && !lesion.length && !lesion.ap && !lesion.transverse) return;
+        var rows = [];
+        if (lesion.type) rows.push(["Lesion type", lesion.type]);
+        if (lesion.location) rows.push(["Location", lesion.location]);
+        var formatted = formatThreeDimensions(lesion.length, lesion.ap, lesion.transverse, getMeasurementUnit());
+        if (formatted) rows.push(["Dimensions", formatted]);
+        var volume = calculateEllipsoidVolume(lesion.length, lesion.transverse, lesion.ap, getMeasurementUnit(), 0.523);
+        if (volume != null) rows.push(["Calculated volume", formatCalculatedVolume(volume)]);
+        if (lesion.description) rows.push(["Description", lesion.description]);
+        if (rows.length) sections.push({ title:sideLabel + " ovarian lesion " + (index + 1), rows:rows });
+      });
+    });
   }
   if (data.additional) addSection("Additional Pelvic Observations", { Findings: data.additional });
   return sections;
@@ -307,9 +683,17 @@ function setPelvicData(data) {
   var container = document.getElementById("examModuleContainer");
   if (!container) return;
   renderPelvicModule(container);
+  if (data.fibroids) pelvicRepeaters.fibroids = JSON.parse(JSON.stringify(data.fibroids));
+  if (data.rightOvarianLesions) pelvicRepeaters.rightOvarianLesions = JSON.parse(JSON.stringify(data.rightOvarianLesions));
+  if (data.leftOvarianLesions) pelvicRepeaters.leftOvarianLesions = JSON.parse(JSON.stringify(data.leftOvarianLesions));
 
   var fields = data.isMale ? {
     mpelvic_b_visualisation: data.bladder && data.bladder.Visualisation,
+    mpelvic_b_wall_thickness: data.bladder && data.bladder["Wall Thickness"],
+    mpelvic_b_wall_contour: data.bladder && data.bladder["Wall Contour"],
+    mpelvic_b_calculus: data.bladder && data.bladder.Calculi,
+    mpelvic_b_mass: data.bladder && data.bladder.Masses,
+    mpelvic_b_prevoid: data.bladder && data.bladder["Pre-Void Volume"],
     mpelvic_b_dist: data.bladder && data.bladder.Distension,
     mpelvic_b_wall: data.bladder && data.bladder["Wall Thickness"],
     mpelvic_b_lumen: data.bladder && data.bladder["Lumen / Content"],
@@ -317,6 +701,9 @@ function setPelvicData(data) {
     mpelvic_b_pvr: data.bladder && data.bladder["Post-Void Residual"],
     mpelvic_p_visualisation: data.prostate && data.prostate.Visualisation,
     mpelvic_p_position: data.prostate && data.prostate.Position,
+    mpelvic_p_length: data.prostate && data.prostate.Length,
+    mpelvic_p_width: data.prostate && data.prostate.Width,
+    mpelvic_p_ap: data.prostate && data.prostate["AP Diameter"],
     mpelvic_p_dim: data.prostate && data.prostate.Dimensions,
     mpelvic_p_vol: data.prostate && data.prostate.Volume,
     mpelvic_p_echo: data.prostate && data.prostate.Echotexture,
@@ -332,6 +719,9 @@ function setPelvicData(data) {
   } : {
     pelvic_u_visualisation: data.uterus && data.uterus.Visualisation,
     pelvic_u_pos: data.uterus && data.uterus.Position,
+    pelvic_u_length: data.uterus && data.uterus.Length,
+    pelvic_u_ap: data.uterus && data.uterus["AP Diameter"],
+    pelvic_u_transverse: data.uterus && data.uterus["Transverse Diameter"],
     pelvic_u_size: data.uterus && data.uterus.Size,
     pelvic_u_vol: data.uterus && data.uterus.Volume,
     pelvic_u_shape: data.uterus && data.uterus.Shape,
@@ -350,12 +740,18 @@ function setPelvicData(data) {
     pelvic_cx_other: data.cervix && data.cervix["Other Findings"],
     pelvic_ro_visualisation: data.rightOvary && data.rightOvary.Visualisation,
     pelvic_ro_position: data.rightOvary && data.rightOvary.Position,
+    pelvic_ro_length: data.rightOvary && data.rightOvary.Length,
+    pelvic_ro_ap: data.rightOvary && data.rightOvary["AP Diameter"],
+    pelvic_ro_transverse: data.rightOvary && data.rightOvary["Transverse Diameter"],
     pelvic_ro_dim: data.rightOvary && data.rightOvary.Dimensions,
     pelvic_ro_vol: data.rightOvary && data.rightOvary.Volume,
     pelvic_ro_app: data.rightOvary && data.rightOvary.Appearance,
     pelvic_ro_other: data.rightOvary && data.rightOvary.Other,
     pelvic_lo_visualisation: data.leftOvary && data.leftOvary.Visualisation,
     pelvic_lo_position: data.leftOvary && data.leftOvary.Position,
+    pelvic_lo_length: data.leftOvary && data.leftOvary.Length,
+    pelvic_lo_ap: data.leftOvary && data.leftOvary["AP Diameter"],
+    pelvic_lo_transverse: data.leftOvary && data.leftOvary["Transverse Diameter"],
     pelvic_lo_dim: data.leftOvary && data.leftOvary.Dimensions,
     pelvic_lo_vol: data.leftOvary && data.leftOvary.Volume,
     pelvic_lo_app: data.leftOvary && data.leftOvary.Appearance,
@@ -374,40 +770,20 @@ function setPelvicData(data) {
     var field = document.getElementById(id);
     if (field && fields[id] != null) field.value = fields[id];
   }
+  renderPelvicRepeaters();
+  updatePelvicCalculatedVolumes();
+  updatePelvicConditionalFields();
 }
 
 function getStructuredPelvicFindings() {
   var sex = (val("patientSex") || "").toLowerCase();
-
-  if (sex === "male") {
-    var b_dist = val("mpelvic_b_dist") || "well distended";
-    var b_wall = val("mpelvic_b_wall") || "normal wall thickness and smooth contours";
-    var b_lumen = val("mpelvic_b_lumen") || "clear of internal echoes, calculi, or focal masses";
-    var p_dim = val("mpelvic_p_dim");
-    var p_vol = val("mpelvic_p_vol");
-    var p_echo = val("mpelvic_p_echo") || "homogeneous echotexture";
-    var p_cap = val("mpelvic_p_capsule") || "intact prostatic capsule";
-
-    var text = "URINARY BLADDER: The urinary bladder is " + b_dist + " with " + b_wall + ". The lumen is " + b_lumen + ".\n\n";
-    text += "PROSTATE GLAND: The prostate gland demonstrates " + p_echo + " and an " + p_cap + ". ";
-    if (p_dim) text += "Dimensions measure " + p_dim + ". ";
-    if (p_vol) text += "Estimated prostate volume is " + p_vol + ". ";
-    text += "No intravesical median lobe protrusion or focal suspicious lesions noted.\n\n";
-    text += "SEMINAL VESICLES & PELVIC SPACE: The seminal vesicles appear symmetrical and normal in morphology. No free fluid or pelvic collection in the rectovesical pouch.";
-    return text;
-  } else {
-    var u_pos = val("pelvic_u_pos") || "anteverted";
-    var u_size = val("pelvic_u_size") || "normal dimensions";
-    var u_myo = val("pelvic_u_myo") || "homogeneous myometrial echotexture";
-    var u_endo = val("pelvic_u_endo");
-    var b_dist = val("pelvic_b_dist") || "adequately distended";
-    var b_wall = val("pelvic_b_wall") || "normal wall thickness";
-
-    var text = "UTERUS & ADNEXA: The uterus is " + u_pos + " with " + u_size + " and " + u_myo + ". ";
-    if (u_endo) text += "Endometrial thickness measures " + u_endo + ". ";
-    text += "Both ovaries appear normal in size and follicular pattern. Adnexae are clear bilaterally with no adnexal mass or localized tenderness.\n\n";
-    text += "URINARY BLADDER: The urinary bladder is " + b_dist + " with " + b_wall + " and anechoic contents. No intraluminal lesion or calculus detected.\n\n";
-    text += "POUCH OF DOUGLAS: No free pelvic fluid in the Pouch of Douglas.";
-    return text;
-  }
+  var sections = getPelvicReportSections();
+  var lines = [];
+  sections.forEach(function (section) {
+    lines.push(section.title + ":");
+    section.rows.forEach(function (row) {
+      lines.push("  " + row[0] + ": " + row[1]);
+    });
+  });
+  return lines.join("\n");
 }
