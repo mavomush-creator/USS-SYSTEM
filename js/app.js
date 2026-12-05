@@ -79,11 +79,20 @@ function setExamType(exam) {
 }
 
 function selectExamType(exam) {
-  if (["obstetric", "pelvic", "abdominal"].indexOf(exam) < 0) return;
+  exam = normalizeExamType(exam);
+  if (!exam) return;
   document.querySelectorAll(".exam-card").forEach(function (card) {
     card.classList.toggle("active", card.getAttribute("data-exam") === exam);
   });
   setExamType(exam);
+}
+
+function normalizeExamType(exam) {
+  var value = exam == null ? "" : String(exam).trim().toLowerCase();
+  if (value.indexOf("obstetric") >= 0) return "obstetric";
+  if (value.indexOf("pelvic") >= 0) return "pelvic";
+  if (value.indexOf("abdominal") >= 0) return "abdominal";
+  return null;
 }
 
 function showView(viewName) {

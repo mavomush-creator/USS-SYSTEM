@@ -309,6 +309,7 @@
   font-size: 0.85rem;
 }
 .report-preview-warning[hidden] { display: none; }
+#reportPrintFooter { display: none; }
 
 @page {
   size: A4;
@@ -363,8 +364,40 @@
     overflow: visible;
     box-shadow: none;
   }
+  body.printing-report .pelvic-report-row,
+  body.printing-report .pelvic-report-column,
+  body.printing-report .report-compact-columns,
+  body.printing-report .report-ending-block,
+  body.printing-report .report-table tr {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+  body.printing-report .report-facility-signoff {
+    display: none !important;
+  }
+  body.printing-report #reportPrintFooter {
+    position: fixed;
+    right: 12mm;
+    bottom: 0;
+    left: 12mm;
+    z-index: 10;
+    display: block;
+    padding-top: 1.5mm;
+    border-top: 0.25mm solid #d1d5db;
+    background: #fff;
+    color: #6b7280;
+    font-size: 7.5pt;
+    text-align: center;
+  }
   body.printing-report .report-watermark-container {
+    position: static;
     min-height: 0;
+  }
+  body.printing-report .report-watermark {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    z-index: 0;
   }
   .pelvic-report-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));

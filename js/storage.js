@@ -134,7 +134,8 @@ function collectAllData() {
 function restoreAllData(data) {
   if (!data) return;
   if (data.patient) setPatientData(data.patient);
-  if (data.examType && data.examType !== appState.examType) selectExamType(data.examType);
+  var savedExamType = normalizeExamType(data.examType || (data.patient && data.patient.examType));
+  if (savedExamType) selectExamType(savedExamType);
   if (data.obstetric && typeof setObstetricData === "function") {
     setObstetricData(data.obstetric);
     if (appState.examType === "obstetric") renderObstetricModule();

@@ -23,42 +23,10 @@ var defaultLogoDataUrl = null;
 
 async function generateAndSavePdf() {
   try {
-    if (typeof window.html2canvas !== "function") {
-      throw new Error("The offline PDF renderer is not available.");
+    if (typeof printReportPreview !== "function") {
+      throw new Error("The report preview is not available for PDF printing.");
     }
-    if (typeof updatePreview === "function") updatePreview();
-    var preview = document.getElementById("reportPreview");
-    if (!preview || !preview.firstElementChild) {
-      throw new Error("The report preview is not available to export.");
-    }
-    var jsPDF = window.jspdf.jsPDF;
-    var doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    var pageWidth = doc.internal.pageSize.getWidth();
-    var pageHeight = doc.internal.pageSize.getHeight();
-    var canvas = await window.html2canvas(preview, {
-      scale: 2,
-      backgroundColor: "#ffffff",
-      logging: false,
-      useCORS: true,
-      width: preview.scrollWidth,
-      height: preview.scrollHeight,
-      windowWidth: preview.scrollWidth,
-      windowHeight: preview.scrollHeight
-    });
-    if (!canvas.width || !canvas.height) {
-      throw new Error("The report preview could not be rendered.");
-    }
-
-    var imageHeight = canvas.height * pageWidth / canvas.width;
-    var pageCount = Math.max(1, Math.ceil((imageHeight - 0.1) / pageHeight));
-    var imageData = canvas.toDataURL("image/jpeg", 0.95);
-    for (var pageIndex = 0; pageIndex < pageCount; pageIndex++) {
-      if (pageIndex > 0) doc.addPage();
-      doc.addImage(imageData, "JPEG", 0, -pageIndex * pageHeight, pageWidth, imageHeight);
-    }
-    await savePdf(doc, buildFilename());
-    canvas.width = 0;
-    canvas.height = 0;
+    printReportPreview(buildFilename().replace(/\.pdf$/i, ""));
   } catch (err) {
     console.error(err);
     alert("PDF generation failed: " + (err && err.message ? err.message : err));

@@ -41,23 +41,99 @@ function escapeHtml(s) {
 function updateReportPreviewWarning(container) {
   var warning = document.getElementById("reportPreviewWarning");
   if (!warning || !container) return;
-  var twoPageHeight = 2 * 297 * 96 / 25.4;
+  var twoPageHeight = 2 * 270 * 96 / 25.4;
   var exceedsTwoPages = container.scrollHeight > twoPageHeight + 2;
+  warning.textContent = exceedsTwoPages
+    ? "This report will be scaled as needed to fit within two A4 pages when saved as PDF."
+    : "";
   warning.hidden = !exceedsTwoPages;
 }
 
-function printReportPreview() {
+var reportPrintOriginalTitle = null;
+var reportPrintOriginalLayout = null;
+
+function fitReportForPrint() {
+  var report = document.getElementById("reportPreview");
+  if (!report) throw new Error("The report preview is not available for printing.");
+
+  var watermark = report.querySelector(".report-watermark-container");
+  var rows = Array.prototype.slice.call(report.querySelectorAll(".pelvic-report-row"));
+  reportPrintOriginalLayout = {
+    report: report,
+    reportStyles: {
+      width: report.style.width,
+      minHeight: report.style.minHeight,
+      margin: report.style.margin,
+      padding: report.style.padding,
+      boxSizing: report.style.boxSizing,
+      zoom: report.style.zoom
+    },
+    watermark: watermark,
+    watermarkMinHeight: watermark ? watermark.style.minHeight : "",
+    rows: rows.map(function (row) {
+      return { element: row, gridTemplateColumns: row.style.gridTemplateColumns };
+    })
+  };
+
+  report.style.width = "186mm";
+  report.style.minHeight = "0";
+  report.style.margin = "0";
+  report.style.padding = "0";
+  report.style.boxSizing = "border-box";
+  report.style.zoom = "1";
+  if (watermark) watermark.style.minHeight = "0";
+  rows.forEach(function (row) {
+    row.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+  });
+
+  var maxContentHeight = 2 * 270 * 96 / 25.4;
+  var scale = Math.min(1, maxContentHeight / report.scrollHeight);
+  if (scale < 1) scale *= 0.98;
+  report.style.zoom = String(scale);
+  report.style.width = (186 / scale) + "mm";
+}
+
+function restoreReportPrintLayout() {
+  if (!reportPrintOriginalLayout) return;
+  var state = reportPrintOriginalLayout;
+  Object.keys(state.reportStyles).forEach(function (property) {
+    state.report.style[property] = state.reportStyles[property];
+  });
+  if (state.watermark) state.watermark.style.minHeight = state.watermarkMinHeight;
+  state.rows.forEach(function (row) {
+    row.element.style.gridTemplateColumns = row.gridTemplateColumns;
+  });
+  reportPrintOriginalLayout = null;
+}
+
+function printReportPreview(filename) {
   updatePreview();
-  var warning = document.getElementById("reportPreviewWarning");
-  if (warning && !warning.hidden) {
-    alert("This report may exceed two A4 pages. It will continue across pages to preserve readable text and all content.");
+  if (filename) {
+    if (reportPrintOriginalTitle === null) reportPrintOriginalTitle = document.title;
+    document.title = filename;
   }
   document.body.classList.add("printing-report");
-  window.print();
+  try {
+    fitReportForPrint();
+    window.print();
+  } catch (err) {
+    document.body.classList.remove("printing-report");
+    restoreReportPrintLayout();
+    if (reportPrintOriginalTitle !== null) {
+      document.title = reportPrintOriginalTitle;
+      reportPrintOriginalTitle = null;
+    }
+    throw err;
+  }
 }
 
 window.addEventListener("afterprint", function () {
   document.body.classList.remove("printing-report");
+  restoreReportPrintLayout();
+  if (reportPrintOriginalTitle !== null) {
+    document.title = reportPrintOriginalTitle;
+    reportPrintOriginalTitle = null;
+  }
 });
 
 function buildReportHtml() {
@@ -217,7 +293,7 @@ function buildReportHtml() {
     </div>
 
     <div style="font-size:0.75rem; color:#6b7280; text-align:center; margin-top:8px;">
-      ${escapeHtml(s.facilityName || 'Alpha Health Centre III')} - Ultrasound Reporting System
+      <span class="report-facility-signoff">${escapeHtml(s.facilityName || 'Alpha Health Centre III')} - Ultrasound Reporting System</span>
     </div>
     </section>
       </div>
