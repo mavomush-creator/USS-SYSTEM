@@ -1,0 +1,113 @@
+:root{--color-navy:#1e3a8a;--color-navy-dark:#172554;--color-teal:#0d9488;--color-teal-light:#14b8a6;--color-bg:#ffffff;--color-bg-secondary:#eaf2fb;--color-border:#d1d5db;--color-text:#1f2937;--color-text-muted:#6b7280;--color-danger:#dc2626;--color-danger-hover:#b91c1c;--radius:8px;--shadow:0 2px 8px rgba(0,0,0,0.08);--font-main:"Segoe UI",Tahoma,Geneva,Verdana,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family:var(--font-main);background:var(--color-bg-secondary);color:var(--color-text);font-size:15px}
+.app-header{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:var(--color-navy-dark);color:#fff;box-shadow:var(--shadow)}
+.header-left{display:flex;align-items:center;gap:12px}
+.header-logo{width:48px;height:48px;object-fit:contain;background:#fff;border-radius:6px;padding:2px}
+.header-titles h1{margin:0;font-size:1.25rem;letter-spacing:0.5px}
+.header-subtitle{margin:0;font-size:0.85rem;opacity:0.85}
+.offline-badge{background:var(--color-teal);color:#fff;padding:6px 12px;border-radius:999px;font-size:0.75rem;font-weight:700;letter-spacing:1px}
+.app-nav{display:flex;gap:8px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--color-border);flex-wrap:wrap}
+.nav-btn{background:transparent;border:1px solid var(--color-border);color:var(--color-navy);padding:8px 16px;border-radius:var(--radius);cursor:pointer;font-weight:600;transition:background 0.15s,color 0.15s}
+.nav-btn:hover{background:var(--color-bg-secondary)}
+.nav-btn.active{background:var(--color-navy);color:#fff;border-color:var(--color-navy)}
+.app-main{padding:16px 20px 40px}
+.view{display:none}
+.view.active{display:block}
+.dashboard{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media (max-width:900px){.dashboard{grid-template-columns:1fr}}
+.form-column,.preview-column{display:flex;flex-direction:column;gap:16px}
+.card{background:#fff;border:1px solid var(--color-border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.card-title{margin:0 0 12px 0;color:var(--color-navy);font-size:1.05rem;border-bottom:2px solid var(--color-teal);padding-bottom:6px}
+.module-section{margin-bottom:12px;padding-bottom:8px;border-bottom:1px dashed var(--color-border)}
+.module-section:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+.module-subtitle{margin:0 0 8px 0;color:var(--color-navy);font-size:0.95rem;font-weight:700}
+.form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media (max-width:600px){.form-grid{grid-template-columns:1fr}}
+.form-field{display:flex;flex-direction:column;gap:4px}
+.form-field label{font-size:0.85rem;font-weight:600;color:var(--color-navy)}
+.form-field input,.form-field select,.form-field textarea{padding:8px 10px;border:1px solid var(--color-border);border-radius:6px;font-size:0.95rem;font-family:inherit}
+.form-field input:focus,.form-field select:focus,.form-field textarea:focus{outline:none;border-color:var(--color-teal);box-shadow:0 0 0 2px rgba(13,148,136,0.15)}
+.form-field input[readonly]{background:var(--color-bg-secondary)}
+.exam-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media (max-width:600px){.exam-cards{grid-template-columns:1fr}}
+.exam-card{background:var(--color-bg-secondary);border:2px solid var(--color-border);border-radius:var(--radius);padding:16px;cursor:pointer;text-align:center;display:flex;flex-direction:column;gap:4px;transition:border-color 0.15s,background 0.15s}
+.exam-card:hover{border-color:var(--color-teal)}
+.exam-card.active{border-color:var(--color-navy);background:#fff;box-shadow:0 0 0 3px rgba(30,58,138,0.15)}
+.exam-card-title{font-weight:700;color:var(--color-navy)}
+.exam-card-desc{font-size:0.8rem;color:var(--color-text-muted)}
+.btn-primary,.btn-secondary,.btn-danger,.btn-sm{padding:9px 16px;border:none;border-radius:6px;cursor:pointer;font-weight:600;font-size:0.9rem;transition:background 0.15s}
+.btn-primary{background:var(--color-navy);color:#fff}
+.btn-primary:hover{background:var(--color-navy-dark)}
+.btn-secondary{background:var(--color-bg-secondary);color:var(--color-navy);border:1px solid var(--color-border)}
+.btn-secondary:hover{background:#dce7f7}
+.btn-danger{background:var(--color-danger);color:#fff}
+.btn-danger:hover{background:var(--color-danger-hover)}
+.btn-sm{padding:5px 10px;font-size:0.8rem}
+.actions-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.findings-toolbar{margin-bottom:8px}
+#findingsText,#conclusionText{width:100%;resize:vertical;min-height:120px}
+.hint{font-size:0.8rem;color:var(--color-text-muted);margin:8px 0 0}
+.image-slot{border:1px dashed var(--color-border);border-radius:var(--radius);padding:12px;margin-bottom:12px;background:var(--color-bg-secondary)}
+.image-slot-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.image-slot-title{font-weight:700;color:var(--color-navy)}
+.image-preview-box{width:100%;min-height:80px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid var(--color-border);border-radius:6px;overflow:hidden;margin-bottom:8px}
+.image-preview-box img{max-width:100%;height:auto;display:block}
+.image-slot-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.image-slot-controls label{font-size:0.8rem;font-weight:600;color:var(--color-navy)}
+.image-size-select{padding:4px 6px;border:1px solid var(--color-border);border-radius:4px}
+.image-desc-input{flex:1;min-width:120px;padding:6px 8px;border:1px solid var(--color-border);border-radius:4px}
+.preview-wrapper{min-width:0;max-width:100%;background:#e5e7eb;padding:12px;border-radius:6px;overflow:auto;max-height:75vh}
+.preview-card .preview-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.drafts-list{display:flex;flex-direction:column;gap:8px}
+.draft-search-panel{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.draft-search-panel label{font-size:0.85rem;font-weight:600;color:var(--color-navy)}
+.draft-search-panel input{width:100%;padding:8px 10px;border:1px solid var(--color-border);border-radius:6px;font-size:0.95rem;font-family:inherit}
+.draft-search-panel input:focus{outline:none;border-color:var(--color-teal);box-shadow:0 0 0 2px rgba(13,148,136,0.15)}
+.draft-item{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg-secondary);gap:8px;flex-wrap:wrap}
+.draft-item .draft-meta{font-size:0.85rem;color:var(--color-text-muted)}
+.draft-item .draft-actions{display:flex;gap:6px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:1000;align-items:center;justify-content:center;padding:20px}
+.modal.open{display:flex}
+.modal-content{background:#fff;border-radius:var(--radius);padding:20px;max-width:90vw;max-height:90vh;overflow:auto;position:relative}
+.modal-close{position:absolute;top:8px;right:12px;border:none;background:transparent;font-size:1.6rem;cursor:pointer;color:var(--color-navy)}
+.ob-structured-title{margin:14px 0 7px;color:var(--color-navy);font-size:1rem}
+.ob-structured-card{margin:0 0 10px;padding:12px;border:1px solid var(--color-border);border-radius:6px;background:#fff}
+.ob-structured-card h4{margin:0 0 10px;color:var(--color-navy);font-size:.9rem}
+.ob-structured-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ob-structured-grid>.form-field,.ob-structured-grid>fieldset{min-width:0}
+.ob-anatomy-group,.ob-check-group{min-width:0;margin:0;padding:9px;border:1px solid var(--color-border);border-radius:5px}
+.ob-anatomy-group legend,.ob-check-group legend{padding:0 4px;color:var(--color-navy);font-size:.84rem;font-weight:700}
+.ob-check-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ob-check-option{display:flex;align-items:flex-start;gap:6px;font-size:.82rem;overflow-wrap:anywhere}
+.ob-check-option input{margin:2px 0 0}
+.ob-structured-field input,.ob-structured-field select,.ob-structured-field textarea,.ob-structured-card textarea{width:100%;min-width:0}
+.ob-structured-card [hidden]{display:none!important}
+.ob-structured-card output{display:block;min-height:20px;padding:7px 0;font-weight:600;color:var(--color-text)}
+.abd-organ-section{page-break-inside:avoid;break-inside:avoid}
+.abd-group{margin-bottom:8px}
+.abd-group legend{padding:0 4px;color:var(--color-navy);font-size:.88rem;font-weight:700}
+.abd-field[hidden]{display:none!important}
+.abd-check-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.abd-check-option{display:flex;align-items:flex-start;gap:6px;font-size:.82rem;overflow-wrap:anywhere}
+.abd-check-option input{margin:2px 0 0}
+.abd-tooltip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-left:5px;padding:0;border:1px solid var(--color-teal);border-radius:50%;background:#fff;color:var(--color-teal);font-size:11px;font-weight:700;line-height:1;cursor:help;vertical-align:middle}
+.abd-tooltip-bubble{position:absolute;z-index:10;left:50%;bottom:calc(100% + 6px);display:none;width:min(250px,70vw);padding:7px 9px;border-radius:5px;background:var(--color-navy-dark);color:#fff;font-size:.78rem;font-weight:400;line-height:1.35;text-align:left;transform:translateX(-50%);box-shadow:var(--shadow)}
+.abd-tooltip:hover .abd-tooltip-bubble,.abd-tooltip:focus .abd-tooltip-bubble,.abd-tooltip.abd-tooltip-open .abd-tooltip-bubble{display:block}
+.abd-report-subtitle{margin:2px 0}
+.pelvic-organ-section{margin:0 0 12px}
+.pelvic-organ-section>.ob-structured-title{margin:14px 0 7px}
+.pelvic-group{margin-bottom:8px}
+.pelvic-field{min-width:0}
+.pelvic-field input,.pelvic-field select,.pelvic-field textarea{width:100%;min-width:0}
+.pelvic-unit-hint{color:var(--color-text-muted);font-size:.72rem}
+.pelvic-calculated-value{margin:4px 0 8px;padding:7px 9px;border-left:3px solid var(--color-teal);background:var(--color-bg-secondary);font-size:.84rem;font-weight:600}
+.pelvic-calculated-value span{font-weight:400;color:var(--color-text-muted)}
+.pelvic-repeater{margin:0 0 10px;padding:10px;border:1px dashed var(--color-border);border-radius:6px}
+.pelvic-repeater h4,.pelvic-lesion-card legend{margin:0 0 8px;color:var(--color-navy);font-size:.9rem;font-weight:700}
+.pelvic-lesion-card{margin:8px 0;padding:10px;border:1px solid var(--color-border);border-radius:6px}
+.pelvic-module-hint{margin-bottom:10px}
+.pelvic-field [aria-invalid="true"]{border-color:var(--color-danger);background:#fff7f7}
+.pelvic-organ-section .report-section-title{break-after:avoid}
+@media(max-width:900px){.dashboard{grid-template-columns:minmax(0,1fr)}.form-column,.preview-column{min-width:0}}
+@media(max-width:600px){.ob-structured-grid{grid-template-columns:1fr}.ob-check-options{grid-template-columns:1fr 1fr}.ob-structured-card{padding:9px}}

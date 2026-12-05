@@ -1,0 +1,386 @@
+.report-page {
+  position: relative;
+  isolation: isolate;
+  width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
+  padding: 8mm 12mm;
+  background: #fff;
+  box-shadow: 0 0 10px rgba(0,0,0,0.15);
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-size: 9pt;
+  color: #1f2937;
+  line-height: 1.2;
+}
+.report-watermark-container {
+  position: relative;
+  min-height: 279mm;
+}
+.report-watermark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: 105mm;
+  max-height: 105mm;
+  object-fit: contain;
+  transform: translate(-50%, -50%);
+  opacity: 0.07;
+  pointer-events: none;
+}
+.report-content-layer {
+  position: relative;
+  z-index: 1;
+}
+.report-letterhead {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-height: 32mm;
+  padding-bottom: 2mm;
+  border-bottom: 1mm solid #8da7da;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.report-letterhead-logo {
+  display: flex;
+  flex: 0 0 47mm;
+  align-items: center;
+  justify-content: center;
+  padding-right: 3mm;
+  border-right: 1mm solid #8da7da;
+}
+.report-logo {
+  display: block;
+  width: 42mm;
+  max-height: 27mm;
+  object-fit: contain;
+}
+.report-letterhead-details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding-left: 3mm;
+  color: #111;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 400;
+}
+.report-facility {
+  margin: 0 0 1.5mm;
+  font-size: 17pt;
+  font-weight: 700;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.report-address,
+.report-contact {
+  margin: 0.5mm 0;
+  font-size: 10pt;
+  line-height: 1.15;
+}
+.report-document-title {
+  margin-top: 3mm;
+  color: #1e3a8a;
+  font-size: 11pt;
+  font-weight: 700;
+  text-align: center;
+}
+.report-subtitle {
+  margin: 1mm 0 2mm;
+  color: #0d9488;
+  font-size: 8pt;
+  font-weight: 600;
+  text-align: center;
+}
+.report-section-title {
+  margin: 8px 0 4px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid #0d9488;
+  color: #1e3a8a;
+  font-size: 9.5pt;
+  font-weight: 700;
+}
+.report-table {
+  width: 100%;
+  margin: 4px 0;
+  border-collapse: collapse;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.report-table th,
+.report-table td {
+  padding: 3px 6px;
+  border: 1px solid #d1d5db;
+  text-align: left;
+  vertical-align: top;
+}
+.report-table th {
+  background: #eaf2fb;
+  color: #1e3a8a;
+  font-weight: 600;
+}
+.ob-report-anatomy th,
+.ob-report-anatomy td {
+  padding: 2px 4px;
+  font-size: 10px;
+  line-height: 1.15;
+}
+.report-kv {
+  width: 100%;
+  margin: 3px 0;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+}
+.report-kv td {
+  padding: 2px 4px;
+  vertical-align: top;
+}
+.report-kv .kv-label {
+  width: 42%;
+  color: #1e3a8a;
+  font-weight: 600;
+}
+.report-kv .kv-value { width: 58%; }
+.report-text {
+  margin: 3px 0;
+  font-size: 9pt;
+  white-space: pre-wrap;
+}
+.report-images {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 8px 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.report-compact-columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.report-compact-section {
+  min-width: 0;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.report-compact-section-cervix { width: 48%; }
+.report-compact-section-findings { width: 50%; }
+.report-compact-section .report-section-title {
+  margin-top: 4px;
+}
+.report-compact-section .report-table {
+  margin-top: 2px;
+}
+.report-ending-block,
+.report-image-item,
+.report-table tr {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.report-section-title {
+  page-break-after: avoid;
+  break-after: avoid;
+}
+.pelvic-report-grid {
+  width: 100%;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+.pelvic-report-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 4mm;
+  margin: 0 0 3mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.pelvic-report-column {
+  min-width: 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.pelvic-report-organ-title {
+  margin: 0 0 2mm;
+  padding-bottom: 1mm;
+  border-bottom: 0.25mm solid #0d9488;
+  color: #1e3a8a;
+  font-size: 9.5pt;
+  font-weight: 700;
+  line-height: 1.2;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.pelvic-report-table {
+  width: 100%;
+  margin: 0;
+  table-layout: fixed;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.pelvic-report-table th,
+.pelvic-report-table td {
+  padding: 3px 6px;
+  overflow-wrap: anywhere;
+}
+.pelvic-report-table th {
+  width: 48%;
+}
+.pelvic-report-table td {
+  width: 52%;
+}
+.report-image-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  text-align: center;
+}
+.image-count-1 .report-image-item { flex: 0 1 400px; }
+.image-count-2 .report-image-item { max-width: 48%; }
+.image-count-3 .report-image-item { max-width: 32%; }
+.report-image-item img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  margin: 0 auto;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+}
+.img-size-small img { max-height: 120px; }
+.img-size-medium img { max-height: 180px; }
+.img-size-large img { max-height: 250px; }
+.report-image-item .img-caption {
+  margin-top: 2px;
+  color: #6b7280;
+  font-size: 7.5pt;
+  overflow-wrap: anywhere;
+}
+.report-footer {
+  margin-top: 12px;
+  padding-top: 5px;
+  border-top: 1px solid #d1d5db;
+  color: #6b7280;
+  font-size: 7.5pt;
+  text-align: center;
+}
+.report-page-number {
+  margin-top: 4px;
+  color: #6b7280;
+  font-size: 7.5pt;
+  text-align: center;
+}
+.clinician-block {
+  margin-top: 8px;
+  font-size: 8.5pt;
+}
+.clinician-block .sig-line {
+  width: 180px;
+  margin-top: 18px;
+  border-top: 1px solid #1f2937;
+}
+.disclaimer {
+  margin-top: 7px;
+  color: #6b7280;
+  font-size: 7.5pt;
+  font-style: italic;
+}
+.report-preview-warning {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid #f59e0b;
+  border-radius: 4px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.85rem;
+}
+.report-preview-warning[hidden] { display: none; }
+
+@page {
+  size: A4;
+  margin: 8mm 12mm;
+}
+
+@media print {
+  html,
+  body {
+    width: auto;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  body.printing-report .app-header,
+  body.printing-report .app-nav,
+  body.printing-report .form-column,
+  body.printing-report .preview-header,
+  body.printing-report #reportPreviewWarning,
+  body.printing-report #view-drafts,
+  body.printing-report #view-settings,
+  body.printing-report #view-about,
+  body.printing-report #previewModal {
+    display: none !important;
+  }
+  body.printing-report .app-main {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body.printing-report #view-newReport,
+  body.printing-report .dashboard,
+  body.printing-report .preview-column,
+  body.printing-report .preview-card,
+  body.printing-report .preview-wrapper {
+    display: block !important;
+    width: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+  body.printing-report #reportPreview {
+    width: auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    box-shadow: none;
+  }
+  body.printing-report .report-watermark-container {
+    min-height: 0;
+  }
+  .pelvic-report-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4mm;
+    margin-bottom: 3mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+@media screen and (max-width: 900px) {
+  .pelvic-report-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media screen and (max-width: 560px) {
+  .pelvic-report-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

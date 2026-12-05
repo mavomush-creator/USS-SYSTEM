@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Alpha Health Centre III - Ultrasound Reporting System</title>
+  <link rel="stylesheet" href="css/style.css?v=20261205a" />
+  <link rel="stylesheet" href="css/report.css?v=20261205a" />
+  <script src="libraries/jspdf.umd.min.js?v=20261205a"></script>
+  <script src="libraries/jspdf.plugin.autotable.min.js?v=20261205a"></script>
+  <script src="js/measurements.js?v=20261205a"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-left">
+      <img src="assets/logo.png" alt="Facility logo" class="header-logo" id="headerLogo" />
+      <div class="header-titles">
+        <h1 id="facilityNameHeader">ALPHA HEALTH CENTRE III</h1>
+        <p class="header-subtitle">ULTRASOUND REPORTING SYSTEM</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="offline-badge">OFFLINE MODE</span>
+    </div>
+  </header>
+  <nav class="app-nav">
+    <button class="nav-btn active" data-view="newReport">New Report</button>
+    <button class="nav-btn" data-view="drafts">Saved Drafts</button>
+    <button class="nav-btn" data-view="settings">Report Settings</button>
+    <button class="nav-btn" data-view="about">About</button>
+  </nav>
+  <main class="app-main">
+    <section id="view-newReport" class="view active">
+      <div class="dashboard">
+        <div class="form-column">
+          <section class="card">
+            <h2 class="card-title">Examination Type</h2>
+            <div class="exam-cards">
+              <button class="exam-card" data-exam="obstetric"><span class="exam-card-title">OBSTETRIC USS</span><span class="exam-card-desc">Pregnancy ultrasound</span></button>
+              <button class="exam-card" data-exam="pelvic"><span class="exam-card-title">PELVIC USS</span><span class="exam-card-desc">Pelvic examination</span></button>
+              <button class="exam-card" data-exam="abdominal"><span class="exam-card-title">ABDOMINAL USS</span><span class="exam-card-desc">Abdominal examination</span></button>
+            </div>
+            <p class="hint">Select an examination type to display the relevant fields.</p>
+          </section>
+          <section class="card">
+            <h2 class="card-title">Patient &amp; Examination Details</h2>
+            <div class="form-grid">
+              <div class="form-field"><label for="patientName">Patient name</label><input type="text" id="patientName" /></div>
+              <div class="form-field"><label for="patientAge">Age</label><input type="number" id="patientAge" min="0" /></div>
+              <div class="form-field"><label for="patientSex">Sex</label><select id="patientSex"><option value="">-- Select --</option><option value="Female">Female</option><option value="Male">Male</option><option value="Other">Other</option></select></div>
+              <div class="form-field"><label for="patientAddress">Address</label><input type="text" id="patientAddress" /></div>
+              <div class="form-field"><label for="examDate">Examination date</label><input type="date" id="examDate" /></div>
+              <div class="form-field"><label for="clinicalIndication">Clinical indication</label><input type="text" id="clinicalIndication" /></div>
+              <div class="form-field"><label for="nextOfKin">Next of kin</label><input type="text" id="nextOfKin" /></div>
+              <div class="form-field"><label for="contactNumber">Contact number</label><input type="tel" id="contactNumber" /></div>
+              <div class="form-field"><label for="examTypeDisplay">Examination type</label><input type="text" id="examTypeDisplay" readonly /></div>
+              <div class="form-field"><label for="examTechnique">Examination technique</label><select id="examTechnique"><option value="">-- Select --</option><option value="Transabdominal">Transabdominal</option><option value="Transvaginal">Transvaginal</option><option value="Both">Both</option><option value="Other">Other</option></select></div>
+              <div class="form-field" id="customTechniqueWrap" style="display:none;"><label for="customTechnique">Custom technique</label><input type="text" id="customTechnique" /></div>
+            </div>
+          </section>
+          <section class="card" id="examModuleCard" style="display:none;">
+            <h2 class="card-title" id="examModuleTitle">Examination Details</h2>
+            <div id="examModuleContainer"></div>
+          </section>
+          <section class="card">
+            <h2 class="card-title">Ultrasound Findings</h2>
+            <div class="findings-toolbar"><button type="button" id="insertStructuredFindings" class="btn-secondary">Insert structured findings</button></div>
+            <textarea id="findingsText" rows="8" placeholder="Enter ultrasound findings here..."></textarea>
+          </section>
+          <section class="card">
+            <h2 class="card-title">Ultrasound Images (max 3)</h2>
+            <div id="imageSlots"></div>
+            <input type="file" id="imageFileInput" accept="image/png,image/jpeg" style="display:none;" />
+          </section>
+          <section class="card">
+            <h2 class="card-title">Conclusion</h2>
+            <textarea id="conclusionText" rows="6" placeholder="Enter conclusion here..."></textarea>
+          </section>
+          <section class="card">
+            <h2 class="card-title">Reporting Clinician</h2>
+            <div class="form-grid">
+              <div class="form-field"><label for="clinicianName">Name</label><input type="text" id="clinicianName" value="MUGISHA MARVINE" /></div>
+              <div class="form-field"><label for="reportDateTime">Date &amp; time</label><input type="datetime-local" id="reportDateTime" /></div>
+            </div>
+            <div class="form-field"><label for="signatureText">Signature (optional)</label><input type="text" id="signatureText" /></div>
+          </section>
+          <section class="card actions-card">
+            <div class="actions-row">
+              <button type="button" id="saveDraftBtn" class="btn-secondary">Save Draft</button>
+              <button type="button" id="clearReportBtn" class="btn-danger">Clear Report</button>
+              <button type="button" id="exportJsonBtn" class="btn-secondary">Export JSON</button>
+              <button type="button" id="importJsonBtn" class="btn-secondary">Import JSON</button>
+              <input type="file" id="importJsonFile" accept="application/json" style="display:none;" />
+              <button type="button" id="generatePdfBtn" class="btn-primary">GENERATE &amp; SAVE PDF</button>
+            </div>
+          </section>
+        </div>
+        <div class="preview-column">
+          <section class="card preview-card">
+            <div class="preview-header">
+              <h2 class="card-title">Live Report Preview</h2>
+              <div class="preview-controls">
+                <button type="button" id="expandPreviewBtn" class="btn-secondary btn-sm">Expand</button>
+                <button type="button" id="refreshPreviewBtn" class="btn-secondary btn-sm">Refresh</button>
+                <button type="button" id="printPreviewBtn" class="btn-secondary btn-sm">Print</button>
+              </div>
+            </div>
+            <div id="reportPreviewWarning" class="report-preview-warning" role="status" hidden></div>
+            <div class="preview-wrapper" id="previewWrapper"><div id="reportPreview" class="report-page"></div></div>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section id="view-drafts" class="view">
+      <section class="card">
+        <h2 class="card-title">Saved Drafts</h2>
+        <div class="draft-search-panel">
+          <label for="draftsSearchInput">Search saved drafts</label>
+          <input type="search" id="draftsSearchInput" placeholder="Search by draft name, patient, exam type, or date" autocomplete="off" />
+        </div>
+        <div id="draftsList" class="drafts-list"></div>
+        <p class="hint" id="draftsEmptyHint">No saved drafts yet.</p>
+        <p class="hint" id="draftsNoResultsHint" hidden>No drafts match your search.</p>
+      </section>
+    </section>
+    <section id="view-settings" class="view">
+      <section class="card">
+        <h2 class="card-title">Report Settings</h2>
+        <h3>Measurement Units</h3>
+        <div class="form-field">
+          <label for="settingsMeasurementUnit">Default Measurement Unit</label>
+          <select id="settingsMeasurementUnit">
+            <option value="mm">Millimetres (mm)</option>
+            <option value="cm">Centimetres (cm)</option>
+            <option value="in">Inches (in)</option>
+          </select>
+          <p class="hint">Choose your preferred measurement unit. This setting will automatically update compatible measurement fields and their corresponding values throughout the ultrasound system.</p>
+        </div>
+        <div class="form-grid">
+          <div class="form-field"><label for="settingsFacilityName">Facility name</label><input type="text" id="settingsFacilityName" /></div>
+          <div class="form-field"><label for="settingsAddress">Address</label><input type="text" id="settingsAddress" /></div>
+          <div class="form-field"><label for="settingsPhone">Telephone</label><input type="text" id="settingsPhone" /></div>
+          <div class="form-field"><label for="settingsEmail">Email</label><input type="email" id="settingsEmail" /></div>
+          <div class="form-field"><label for="settingsClinician">Reporting clinician (default)</label><input type="text" id="settingsClinician" /></div>
+          <div class="form-field"><label for="settingsLogoFile">Facility logo</label><input type="file" id="settingsLogoFile" accept="image/png,image/jpeg" /></div>
+        </div>
+        <div class="actions-row">
+          <button type="button" id="saveSettingsBtn" class="btn-primary">Save Settings</button>
+          <button type="button" id="resetSettingsBtn" class="btn-secondary">Reset Defaults</button>
+        </div>
+        <p class="hint">Settings are stored locally in your browser (LocalStorage). No data leaves this computer.</p>
+      </section>
+    </section>
+    <section id="view-about" class="view">
+      <section class="card">
+        <h2 class="card-title">About</h2>
+        <p><strong>Alpha Health Centre III - Ultrasound Reporting System</strong></p>
+        <p>An offline-first ultrasound scan reporting application. All patient data stays on this computer.</p>
+        <p><strong>Important data-handling reminder:</strong> This is not a secure medical records system by itself. Protect this computer with appropriate access controls, passwords, and regular backups. Do not share the device with unauthorised persons.</p>
+        <h3>Developer Details</h3>
+        <p><strong>Name:</strong> MUGISHA MARVINE<br /><strong>Contact:</strong> 0758676558</p>
+        <p><strong>Code modification disclaimer:</strong> Do not attempt to edit, modify, or redistribute this application's code without first informing the developer and requesting permission.</p>
+        <p>Libraries used: jsPDF 2.5.1, jsPDF-AutoTable 3.5.31 (stored locally, no internet required).</p>
+      </section>
+    </section>
+  </main>
+  <div id="previewModal" class="modal">
+    <div class="modal-content">
+      <button class="modal-close" id="closePreviewModal">&times;</button>
+      <div id="expandedPreview" class="report-page"></div>
+    </div>
+  </div>
+  <script>
+    window.onerror = function(m,s,l){ console.error('ERR',m,s,l); };
+  </script>
+  <script src="js/app.js?v=20261205a"></script>
+  <script src="js/patient.js?v=20261205a"></script>
+  <script src="js/obstetric.js?v=20261205a"></script>
+  <script src="js/pelvic.js?v=20261205a"></script>
+  <script src="js/abdominal.js?v=20261205a"></script>
+  <script src="js/images.js?v=20261205a"></script>
+  <script src="js/preview.js?v=20261205a"></script>
+  <script src="js/pdf.js?v=20261205a"></script>
+  <script src="js/storage.js?v=20261205a"></script>
+</body>
+</html>
