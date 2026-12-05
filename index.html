@@ -7,11 +7,12 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>Alpha Health Centre III - Ultrasound Reporting System</title>
-  <link rel="stylesheet" href="css/style.css?v=20261205n" />
-  <link rel="stylesheet" href="css/report.css?v=20261205n" />
-  <script src="libraries/jspdf.umd.min.js?v=20261205n"></script>
-  <script src="libraries/jspdf.plugin.autotable.min.js?v=20261205n"></script>
-  <script src="js/measurements.js?v=20261205n"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261205o" />
+  <link rel="stylesheet" href="css/report.css?v=20261205o" />
+  <script src="libraries/jspdf.umd.min.js?v=20261205o"></script>
+  <script src="libraries/jspdf.plugin.autotable.min.js?v=20261205o"></script>
+  <script src="libraries/html2canvas.min.js?v=20261205o"></script>
+  <script src="js/measurements.js?v=20261205o"></script>
 </head>
 <body>
   <header class="app-header">
@@ -94,7 +95,7 @@
               <button type="button" id="exportJsonBtn" class="btn-secondary">Export JSON</button>
               <button type="button" id="importJsonBtn" class="btn-secondary">Import JSON</button>
               <input type="file" id="importJsonFile" accept="application/json" style="display:none;" />
-              <button type="button" id="generatePdfBtn" class="btn-primary">GENERATE &amp; SAVE PDF</button>
+              <button type="button" id="generatePdfBtn" class="btn-primary" title="Save the PDF file now; print it separately later.">DOWNLOAD PDF</button>
             </div>
           </section>
         </div>
@@ -176,15 +177,15 @@
   <script>
     window.onerror = function(m,s,l){ console.error('ERR',m,s,l); };
   </script>
-  <script src="js/app.js?v=20261205n"></script>
-  <script src="js/patient.js?v=20261205n"></script>
-  <script src="js/obstetric.js?v=20261205n"></script>
-  <script src="js/pelvic.js?v=20261205n"></script>
-  <script src="js/abdominal.js?v=20261205n"></script>
-  <script src="js/images.js?v=20261205n"></script>
-  <script src="js/preview.js?v=20261205n"></script>
-  <script src="js/pdf.js?v=20261205n"></script>
-  <script src="js/storage.js?v=20261205n"></script>
+  <script src="js/app.js?v=20261205o"></script>
+  <script src="js/patient.js?v=20261205o"></script>
+  <script src="js/obstetric.js?v=20261205o"></script>
+  <script src="js/pelvic.js?v=20261205o"></script>
+  <script src="js/abdominal.js?v=20261205o"></script>
+  <script src="js/images.js?v=20261205o"></script>
+  <script src="js/preview.js?v=20261205o"></script>
+  <script src="js/pdf.js?v=20261205o"></script>
+  <script src="js/storage.js?v=20261205o"></script>
   <script>
     getObAdditionalFields = function(tri) {
       var common = [
