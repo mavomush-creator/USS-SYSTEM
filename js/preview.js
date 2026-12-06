@@ -57,7 +57,7 @@ function fitReportForPrint() {
   if (!report) throw new Error("The report preview is not available for printing.");
 
   var watermark = report.querySelector(".report-watermark-container");
-  var rows = Array.prototype.slice.call(report.querySelectorAll(".pelvic-report-row"));
+  var rows = Array.prototype.slice.call(report.querySelectorAll(".report-measurement-row"));
   reportPrintOriginalLayout = {
     report: report,
     reportStyles: {
@@ -418,6 +418,7 @@ function buildPreviewMeasurementsHtml(examType) {
           html += '</tbody></table>';
         }
         function addMultipleRows(title, table, summary) {
+          if (!table || (!table.rows.length && !summary)) return;
           html += '<div class="report-section-title">' + escapeHtml(title) + '</div>';
           if (summary) html += '<div class="report-text"><strong>Number of sacs:</strong> ' + escapeHtml(summary) + '</div>';
           html += '<table class="report-table"><thead><tr>';
@@ -444,53 +445,82 @@ function buildPreviewMeasurementsHtml(examType) {
           });
           html += '</tbody></table>';
         }
+        var columns = ["", "", ""];
+        function captureHtml(render) {
+          var previousHtml = html;
+          html = "";
+          try {
+            render();
+            return html;
+          } finally {
+            html = previousHtml;
+          }
+        }
+        function addToColumn(index, render) {
+          var content = captureHtml(render);
+          if (content) columns[index] += '<section class="report-measurement-card">' + content + '</section>';
+        }
+        function addWide(render) {
+          html += captureHtml(render);
+        }
+        function appendColumns() {
+          if (!columns.some(function (column) { return column; })) return;
+          html += '<div class="report-measurement-row">';
+          columns.forEach(function (column) {
+            html += '<div class="report-measurement-column">' + column + '</div>';
+          });
+          html += '</div>';
+          columns = ["", "", ""];
+        }
 
         if (report.anatomy.length) {
-          html += '<div class="report-section-title">FETAL ANATOMY</div>';
-          report.anatomy.forEach(function (fetus) {
-            if (fetus.title) html += '<div class="report-text"><strong>' + escapeHtml(fetus.title) + '</strong></div>';
-            html += '<table class="report-table ob-report-anatomy"><tbody>';
-            fetus.rows.forEach(function (row) {
-              var firstEmphasized = /^(Presentation|Lie|Position)$/i.test(row[0]);
-              var secondEmphasized = /^(Presentation|Lie|Position)$/i.test(row[2]);
-              html += '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + (firstEmphasized ? '<strong>' : '') + escapeHtml(row[1]) + (firstEmphasized ? '</strong>' : '') +
-                '</td><th>' + escapeHtml(row[2]) + '</th><td>' + (secondEmphasized ? '<strong>' : '') + escapeHtml(row[3]) + (secondEmphasized ? '</strong>' : '') + '</td></tr>';
-            });
-            html += '</tbody></table>';
-          });
-        }
-        if (multipleTables) addMultipleRows("PLACENTA", multipleTables.placenta);
-        else addRows("PLACENTA", report.placenta);
-        var findingRows = getObstetricFindingRows(data);
-        if (report.cervix.length && findingRows.length) {
-          html += '<div class="report-compact-columns">';
-          html += '<section class="report-compact-section report-compact-section-cervix">';
-          addRows("CERVIX", report.cervix);
-          html += '</section><section class="report-compact-section report-compact-section-findings">';
-          addFindingRows(findingRows);
-          html += '</section></div>';
-        } else {
-          addRows("CERVIX", report.cervix);
-          addFindingRows(findingRows);
-        }
-        if (multipleTables) addMultipleRows("AMNIOTIC FLUID", multipleTables.amniotic, multipleTables.amniotic.sacCount);
-        else addRows("AMNIOTIC FLUID", report.amniotic);
-        if (report.bpp.length) {
-          if (multipleTables) {
-            addMultipleRows("BIOPHYSICAL PROFILE (BPP)", multipleTables.bpp);
-          } else {
-            html += '<div class="report-section-title">BIOPHYSICAL PROFILE (BPP)</div>';
-            report.bpp.forEach(function (fetus) {
+          addWide(function () {
+            html += '<div class="report-section-title">FETAL ANATOMY</div>';
+            report.anatomy.forEach(function (fetus) {
               if (fetus.title) html += '<div class="report-text"><strong>' + escapeHtml(fetus.title) + '</strong></div>';
-              html += '<table class="report-table"><thead><tr><th>Component</th><th>Score</th></tr></thead><tbody>';
+              html += '<table class="report-table ob-report-anatomy"><tbody>';
               fetus.rows.forEach(function (row) {
-                html += '<tr><td><strong>' + escapeHtml(row[0]) + '</strong></td><td>' + escapeHtml(row[1]) + '</td></tr>';
+                var firstEmphasized = /^(Presentation|Lie|Position)$/i.test(row[0]);
+                var secondEmphasized = /^(Presentation|Lie|Position)$/i.test(row[2]);
+                html += '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + (firstEmphasized ? '<strong>' : '') + escapeHtml(row[1]) + (firstEmphasized ? '</strong>' : '') +
+                  '</td><th>' + escapeHtml(row[2]) + '</th><td>' + (secondEmphasized ? '<strong>' : '') + escapeHtml(row[3]) + (secondEmphasized ? '</strong>' : '') + '</td></tr>';
               });
               html += '</tbody></table>';
             });
+          });
+        }
+        if (multipleTables) addWide(function () { addMultipleRows("PLACENTA", multipleTables.placenta); });
+        else addToColumn(0, function () { addRows("PLACENTA", report.placenta); });
+        var findingRows = getObstetricFindingRows(data);
+        addToColumn(1, function () { addRows("CERVIX", report.cervix); });
+        addToColumn(2, function () { addFindingRows(findingRows); });
+        appendColumns();
+        if (multipleTables) {
+          addWide(function () {
+            addMultipleRows("AMNIOTIC FLUID", multipleTables.amniotic, multipleTables.amniotic.sacCount);
+          });
+        } else {
+          addToColumn(0, function () { addRows("AMNIOTIC FLUID", report.amniotic); });
+        }
+        if (report.bpp.length) {
+          if (multipleTables) {
+            addWide(function () { addMultipleRows("BIOPHYSICAL PROFILE (BPP)", multipleTables.bpp); });
+          } else {
+            addToColumn(1, function () {
+              html += '<div class="report-section-title">BIOPHYSICAL PROFILE (BPP)</div>';
+              report.bpp.forEach(function (fetus) {
+                if (fetus.title) html += '<div class="report-text"><strong>' + escapeHtml(fetus.title) + '</strong></div>';
+                html += '<table class="report-table"><thead><tr><th>Component</th><th>Score</th></tr></thead><tbody>';
+                fetus.rows.forEach(function (row) {
+                  html += '<tr><td><strong>' + escapeHtml(row[0]) + '</strong></td><td>' + escapeHtml(row[1]) + '</td></tr>';
+                });
+                html += '</tbody></table>';
+              });
+            });
           }
         }
-        addRows("ADDITIONAL FINDINGS", report.additional);
+        addToColumn(multipleTables ? 0 : 2, function () { addRows("ADDITIONAL FINDINGS", report.additional); });
+        appendColumns();
         return html;
       }
       return obstetricHtml;
@@ -512,9 +542,9 @@ function buildPreviewMeasurementsHtml(examType) {
         }
         pelvicColumns[columnIndex].push(section);
       });
-      html += '<div class="pelvic-report-row">';
+      html += '<div class="report-measurement-row">';
       pelvicColumns.forEach(function (columnSections) {
-        html += '<div class="pelvic-report-column">';
+        html += '<div class="report-measurement-column">';
         columnSections.forEach(function (section) {
           var reportRows = formatReportDimensionRows(section.rows, {
             allowSingleDimension: pelvicSingleDimensionSections.indexOf(section.title) >= 0,
@@ -522,7 +552,7 @@ function buildPreviewMeasurementsHtml(examType) {
             textOrder: section.title === "Uterus" || section.title === "Prostate Gland" ? "lengthWidthAp" : "",
             requireCompleteDimensionsForVolumes: true
           });
-          html += '<section class="pelvic-report-organ"><div class="pelvic-report-organ-title">' + escapeHtml(section.title) +
+          html += '<section class="report-measurement-card pelvic-report-organ"><div class="pelvic-report-organ-title">' + escapeHtml(section.title) +
             '</div><table class="report-table pelvic-report-table"><tbody>';
           reportRows.forEach(function (row) {
             html += '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + escapeHtml(row[1]).replace(/\n/g, "<br>") + '</td></tr>';
@@ -536,22 +566,29 @@ function buildPreviewMeasurementsHtml(examType) {
     } else if (et === "abdominal" && typeof getAbdominalData === "function") {
       var abdominalSections = getAbdominalReportSections();
       if (!abdominalSections.length) return '';
-      var html = '<div class="report-section-title">RELEVANT STRUCTURED EXAMINATION MEASUREMENTS</div>';
-      abdominalSections.forEach(function (section) {
-        html += '<div class="report-section-title">' + escapeHtml(section.title) + '</div>';
+      var html = '<div class="report-section-title">RELEVANT STRUCTURED EXAMINATION MEASUREMENTS</div><div class="report-measurement-row">';
+      var abdominalColumns = [[], [], []];
+      abdominalSections.forEach(function (section, sectionIndex) {
+        var sectionHtml = '<section class="report-measurement-card"><div class="report-section-title">' + escapeHtml(section.title) + '</div>';
         section.groups.forEach(function (group) {
-          if (group.title) html += '<div class="report-text abd-report-subtitle"><strong>' + escapeHtml(group.title) + '</strong></div>';
-          html += '<table class="report-table"><tbody>';
+          if (group.title) sectionHtml += '<div class="report-text abd-report-subtitle"><strong>' + escapeHtml(group.title) + '</strong></div>';
+          sectionHtml += '<table class="report-table"><tbody>';
           var isRenalDimensions = section.key === "rightKidney" || section.key === "leftKidney";
           var isGallbladderDimensions = section.key === "gallbladder" && group.title === "Size and wall";
           formatReportDimensionRows(group.rows, {
             allowSingleDimension: isRenalDimensions || isGallbladderDimensions
           }).forEach(function (row) {
-            html += '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + escapeHtml(row[1]) + '</td></tr>';
+            sectionHtml += '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + escapeHtml(row[1]) + '</td></tr>';
           });
-          html += '</tbody></table>';
+          sectionHtml += '</tbody></table>';
         });
+        sectionHtml += '</section>';
+        abdominalColumns[sectionIndex % abdominalColumns.length].push(sectionHtml);
       });
+      abdominalColumns.forEach(function (column) {
+        html += '<div class="report-measurement-column">' + column.join("") + '</div>';
+      });
+      html += '</div>';
       return html;
     }
   } catch (e) {

@@ -159,25 +159,38 @@
   break-inside: avoid;
   page-break-inside: avoid;
 }
-.report-compact-columns {
-  display: flex;
-  align-items: flex-start;
-  gap: 15px;
+.report-measurement-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 4mm;
+  margin: 0 0 3mm;
   page-break-inside: avoid;
   break-inside: avoid;
 }
-.report-compact-section {
+.report-measurement-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3mm;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.report-measurement-card {
   min-width: 0;
   page-break-inside: avoid;
   break-inside: avoid;
 }
-.report-compact-section-cervix { width: 48%; }
-.report-compact-section-findings { width: 50%; }
-.report-compact-section .report-section-title {
+.report-measurement-card .report-section-title {
   margin-top: 4px;
 }
-.report-compact-section .report-table {
+.report-measurement-card .report-table {
   margin-top: 2px;
+  table-layout: fixed;
+}
+.report-measurement-card .report-table th,
+.report-measurement-card .report-table td {
+  overflow-wrap: anywhere;
 }
 .report-ending-block,
 .report-image-item,
@@ -193,28 +206,7 @@
   width: 100%;
   font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
 }
-.pelvic-report-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-  gap: 4mm;
-  margin: 0 0 3mm;
-  break-inside: avoid;
-  page-break-inside: avoid;
-}
-.pelvic-report-column {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 3mm;
-  break-inside: avoid;
-  page-break-inside: avoid;
-}
-.pelvic-report-organ {
-  min-width: 0;
-  break-inside: avoid;
-  page-break-inside: avoid;
-}
+.pelvic-report-organ { min-width: 0; }
 .pelvic-report-organ-title {
   margin: 0 0 2mm;
   padding-bottom: 1mm;
@@ -374,9 +366,9 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
-  body.printing-report .pelvic-report-row,
-  body.printing-report .pelvic-report-column,
-  body.printing-report .report-compact-columns,
+  body.printing-report .report-measurement-row,
+  body.printing-report .report-measurement-column,
+  body.printing-report .report-measurement-card,
   body.printing-report .report-ending-block,
   body.printing-report .report-table tr {
     break-inside: auto;
@@ -409,7 +401,7 @@
     left: 50%;
     z-index: 0;
   }
-  .pelvic-report-row {
+  .report-measurement-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4mm;
     margin-bottom: 3mm;
@@ -418,12 +410,12 @@
   }
 }
 @media screen and (max-width: 900px) {
-  .pelvic-report-row {
+  .report-measurement-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media screen and (max-width: 560px) {
-  .pelvic-report-row {
+  .report-measurement-row {
     grid-template-columns: minmax(0, 1fr);
   }
 }
