@@ -203,6 +203,14 @@
   page-break-inside: avoid;
 }
 .pelvic-report-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.pelvic-report-organ {
   min-width: 0;
   break-inside: avoid;
   page-break-inside: avoid;

@@ -43,7 +43,7 @@ No Node.js, no backend, no internet needed (libraries are stored locally).
 
 - Three examination modules: Obstetric (trimester-specific), Pelvic, Abdominal.
 - The abdominal module provides structured organ-by-organ assessments, conditional fields, measurement interpretations, and report-ready findings.
-- The pelvic module has independent female and male templates, repeatable lesion records, dimension-based volume calculations, and sex-specific saved findings; completed pelvic findings are shared consistently by the live preview and PDF.
+- The pelvic module has independent female and male templates, repeatable lesion records, dimension-based volume calculations, and sex-specific saved findings; completed pelvic findings are shared consistently by the live preview and PDF, with bladder assessment below Endometrium and Pouch of Douglas below Cervix.
 - Pelvic linear measurements are stored in millimetres. Uterine, ovarian, prostate, lesion, adnexal, and bladder dimension-based volumes use the ellipsoid coefficient 0.52; bladder volumes remain in mL, prostate volume in mL, and uterine/ovarian volumes in cm³.
 - Selecting an examination immediately switches the active module and report preview.
 - Obstetric findings include fetal-weight and gestational-age margins, structured second/third-trimester anatomy, per-fetus presentation/lie/position, configurable shared or separate placentas, sac counts and per-sac amniotic-fluid assessments, cervix, and BPP in the live preview and generated PDF.

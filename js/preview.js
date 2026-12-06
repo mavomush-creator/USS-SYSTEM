@@ -502,16 +502,27 @@ function buildPreviewMeasurementsHtml(examType) {
         "Right Kidney (if assessed)", "Left Kidney (if assessed)", "Testes (if assessed)",
         "Right Adnexal Region", "Left Adnexal Region", "Urinary Bladder", "Pelvic Cavity",
         "Additional Pelvic Observations"];
-      for (var sectionIndex = 0; sectionIndex < pelvicSections.length; sectionIndex += 3) {
-        html += '<div class="pelvic-report-row">';
-        pelvicSections.slice(sectionIndex, sectionIndex + 3).forEach(function (section) {
+      var pelvicColumns = [[], [], []];
+      pelvicSections.forEach(function (section) {
+        var columnIndex = 0;
+        if (section.title === "Endometrium" || section.title === "Urinary Bladder Assessment" || section.title === "Prostate Gland") {
+          columnIndex = 1;
+        } else if (section.title === "Cervix" || section.title === "Pouch of Douglas" || section.title === "Seminal Vesicles & Space") {
+          columnIndex = 2;
+        }
+        pelvicColumns[columnIndex].push(section);
+      });
+      html += '<div class="pelvic-report-row">';
+      pelvicColumns.forEach(function (columnSections) {
+        html += '<div class="pelvic-report-column">';
+        columnSections.forEach(function (section) {
           var reportRows = formatReportDimensionRows(section.rows, {
             allowSingleDimension: pelvicSingleDimensionSections.indexOf(section.title) >= 0,
             widthAsAp: section.title === "Right Ovary" || section.title === "Left Ovary",
             textOrder: section.title === "Uterus" || section.title === "Prostate Gland" ? "lengthWidthAp" : "",
             requireCompleteDimensionsForVolumes: true
           });
-          html += '<section class="pelvic-report-column"><div class="pelvic-report-organ-title">' + escapeHtml(section.title) +
+          html += '<section class="pelvic-report-organ"><div class="pelvic-report-organ-title">' + escapeHtml(section.title) +
             '</div><table class="report-table pelvic-report-table"><tbody>';
           reportRows.forEach(function (row) {
             html += '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + escapeHtml(row[1]).replace(/\n/g, "<br>") + '</td></tr>';
@@ -519,7 +530,7 @@ function buildPreviewMeasurementsHtml(examType) {
           html += '</tbody></table></section>';
         });
         html += '</div>';
-      }
+      });
       html += '</div>';
       return html;
     } else if (et === "abdominal" && typeof getAbdominalData === "function") {
