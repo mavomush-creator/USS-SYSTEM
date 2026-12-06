@@ -45,14 +45,14 @@ No Node.js, no backend, no internet needed (libraries are stored locally).
 - The abdominal module provides structured organ-by-organ assessments, conditional fields, measurement interpretations, and report-ready findings.
 - The pelvic module has independent female and male templates, repeatable lesion records, dimension-based volume calculations, and sex-specific saved findings; completed pelvic findings are shared consistently by the live preview and PDF.
 - Pelvic linear measurements are stored in millimetres. Uterine, ovarian, prostate, lesion, adnexal, and bladder dimension-based volumes use the ellipsoid coefficient 0.52; bladder volumes remain in mL, prostate volume in mL, and uterine/ovarian volumes in cm³.
-- Selecting an examination asks for confirmation and, when accepted, opens a fresh empty report.
+- Selecting an examination immediately switches the active module and report preview.
 - Obstetric findings include fetal-weight and gestational-age margins, structured second/third-trimester anatomy, per-fetus presentation/lie/position, configurable shared or separate placentas, sac counts and per-sac amniotic-fluid assessments, cervix, and BPP in the live preview and generated PDF.
 - Patient & examination details, clinical information.
 - Editable ultrasound findings with structured-findings insertion.
 - Up to 3 ultrasound images with individual resizing and descriptions.
 - Editable conclusion and reporting clinician.
 - Live A4 report preview.
-- Professional PDF generation and saving (File System Access API with download fallback).
+- Save PDFs from the browser print dialog by choosing "Save as PDF" and selecting a local folder.
 - Generated PDF filenames include the patient name, examination type, and examination date; obstetric reports also include the trimester.
 - Draft save/open/edit/delete, JSON export/import, and automatic local restoration of the current unfinished examination.
 - Settings for facility info and logo.

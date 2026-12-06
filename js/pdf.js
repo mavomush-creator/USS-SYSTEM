@@ -37,8 +37,18 @@ function buildFilename() {
   var p = getPatientData();
   var name = (p.name || "PATIENT").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
   if (!name) name = "PATIENT";
-  var date = p.date || new Date().toISOString().slice(0, 10);
-  return name + "_USS_" + date + ".pdf";
+  var examType = typeof normalizeExamType === "function" ? normalizeExamType(p.examType) : p.examType;
+  var examLabel = examType ? String(examType).toUpperCase() + "_USS" : "USS";
+  var trimester = "";
+  if (examType === "obstetric" && typeof getObstetricData === "function") {
+    var obstetricData = getObstetricData();
+    if (obstetricData && obstetricData.trimester) {
+      trimester = "_" + String(obstetricData.trimester).toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    }
+  }
+  var date = String(p.date || new Date().toISOString().slice(0, 10))
+    .replace(/[^0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  return name + "_" + examLabel + trimester + "_" + date + ".pdf";
 }
 
 async function buildPdf() {

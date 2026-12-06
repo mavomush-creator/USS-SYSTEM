@@ -363,6 +363,8 @@
     padding: 0;
     overflow: visible;
     box-shadow: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
   body.printing-report .pelvic-report-row,
   body.printing-report .pelvic-report-column,
