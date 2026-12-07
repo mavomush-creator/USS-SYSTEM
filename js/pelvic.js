@@ -126,6 +126,7 @@ function renderFemalePelvicModule(container) {
     pelvicSelect("pelvic_pod_appearance","Appearance",["Anechoic","Low-level echoes","Complex","Other"],"Sonographic appearance of fluid.") +
     pelvicTextArea("pelvic_pod_other","Additional observations","Describe additional pouch findings.",val("pelvic_pod_other")) +
     '</div></div>';
+  html += pelvicKidneysHtml();
   html += '<div class="module-section"><h3 class="module-subtitle">Additional Pelvic Observations</h3>' +
     pelvicTextArea("pelvic_add","Additional findings","Add observations that do not fit an organ section.",val("pelvic_add")) + '</div>';
   container.innerHTML = html;
@@ -175,6 +176,47 @@ function pelvicFemaleBladderHtml() {
   html += pelvicNumber("pelvic_b_pvr","Post-void residual","Urine remaining after voiding.",val("pelvic_b_pvr"),"mL");
   html += pelvicTextArea("pelvic_b_other","Additional bladder observations","Describe abnormal bladder findings.",val("pelvic_b_other"));
   html += '</div></div>';
+  return html;
+}
+
+function pelvicKidneysHtml() {
+  var unit = LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation;
+  var html = '<div class="module-section"><h3 class="module-subtitle">Kidneys</h3>';
+  ["right", "left"].forEach(function (side) {
+    var prefix = "pelvic_" + (side === "right" ? "rk" : "lk");
+    var title = side === "right" ? "Right Kidney" : "Left Kidney";
+    html += '<fieldset class="pelvic-lesion-card"><legend>' + title + '</legend>';
+    html += '<div class="form-grid">';
+    html += pelvicSelect(prefix + "_visualisation", "Visualisation",
+      ["Well visualised", "Partially visualised", "Poorly visualised", "Not visualised"],
+      "Whether the kidney was adequately seen.");
+    html += pelvicSelect(prefix + "_echo", "Echotexture",
+      ["Normal", "Increased echogenicity", "Decreased echogenicity", "Heterogeneous", "Other"],
+      "Renal parenchymal appearance.");
+    html += pelvicSelect(prefix + "_cmd", "Corticomedullary differentiation",
+      ["Normal", "Reduced", "Obscured", "Not assessed"],
+      "Differentiation between renal cortex and medulla.");
+    html += pelvicSelect(prefix + "_collecting", "Collecting system",
+      ["Not dilated", "Pelvicalyceal dilatation", "Hydronephrosis", "Not adequately visualised"],
+      "Status of the renal pelvis and calyces.");
+    html += pelvicSelect(prefix + "_calculus", "Calculus",
+      ["None seen", "Present", "Suspected", "Not assessed"],
+      "Renal calculus status.");
+    html += pelvicSelect(prefix + "_cyst", "Cyst",
+      ["None seen", "Present", "Suspected", "Not assessed"],
+      "Renal cyst status.");
+    html += pelvicSelect(prefix + "_mass", "Mass",
+      ["None seen", "Present", "Suspected", "Not assessed"],
+      "Renal mass status.");
+    html += pelvicTextArea(prefix + "_other", "Additional observations",
+      "Describe additional renal findings.", val(prefix + "_other"));
+    html += '</div><div class="form-grid pelvic-measurements">';
+    html += pelvicNumber(prefix + "_length", "Length", "Renal length.", val(prefix + "_length"), unit);
+    html += pelvicNumber(prefix + "_ap", "AP diameter", "Anteroposterior renal diameter.", val(prefix + "_ap"), unit);
+    html += pelvicNumber(prefix + "_transverse", "Transverse diameter", "Transverse renal diameter.", val(prefix + "_transverse"), unit);
+    html += '</div></fieldset>';
+  });
+  html += '</div>';
   return html;
 }
 
@@ -308,6 +350,7 @@ function renderMalePelvicModule(container) {
     pelvicText("mpelvic_pc_dimensions","Dimensions","Length × width × AP dimensions.",val("mpelvic_pc_dimensions"),"e.g. 38 × 42 × 30 mm") +
     pelvicTextArea("mpelvic_pc_other","Additional description","Describe collection or mass appearance.",val("mpelvic_pc_other")) +
     '</div></div>';
+  html += pelvicKidneysHtml();
   html += '<div class="module-section"><h3 class="module-subtitle">Additional Findings</h3>' +
     pelvicTextArea("mpelvic_add","Additional observations","Add observations not covered above.",val("mpelvic_add")) + '</div>';
   container.innerHTML = html;
@@ -481,11 +524,33 @@ function pelvicVolumeText(prefix, factor) {
   return volume == null ? "" : formatCalculatedVolume(volume);
 }
 
+function getPelvicKidneyData(prefix) {
+  var length = val(prefix + "_length");
+  var ap = val(prefix + "_ap");
+  var transverse = val(prefix + "_transverse");
+  return {
+    "Visualisation": val(prefix + "_visualisation"),
+    "Length": length,
+    "AP Diameter": ap,
+    "Transverse Diameter": transverse,
+    "Dimensions": [length, ap, transverse].filter(function (value) { return value !== ""; }).join(" x "),
+    "Echotexture": val(prefix + "_echo"),
+    "Corticomedullary differentiation": val(prefix + "_cmd"),
+    "Collecting system": val(prefix + "_collecting"),
+    "Calculus": val(prefix + "_calculus"),
+    "Cyst": val(prefix + "_cyst"),
+    "Mass": val(prefix + "_mass"),
+    "Other Findings": val(prefix + "_other")
+  };
+}
+
 function getPelvicData() {
   capturePelvicRepeaters();
   var sex = (val("patientSex") || "").toLowerCase();
 
   if (sex === "male") {
+    var maleRightKidney = getPelvicKidneyData("pelvic_rk");
+    var maleLeftKidney = getPelvicKidneyData("pelvic_lk");
     return {
       isMale: true,
       bladder: {
@@ -535,9 +600,13 @@ function getPelvicData() {
         ].filter(Boolean).join("; "),
         "Rectovesical Pouch": val("mpelvic_pc_fluid")
       },
+      rightKidney: maleRightKidney,
+      leftKidney: maleLeftKidney,
       additional: val("mpelvic_add")
     };
   } else {
+    var femaleRightKidney = getPelvicKidneyData("pelvic_rk");
+    var femaleLeftKidney = getPelvicKidneyData("pelvic_lk");
     return {
       isMale: false,
       uterus: {
@@ -611,6 +680,8 @@ function getPelvicData() {
         "Fluid Depth": val("pelvic_pod_depth"),
         "Appearance": val("pelvic_pod_appearance")
       },
+      rightKidney: femaleRightKidney,
+      leftKidney: femaleLeftKidney,
       fibroids: JSON.parse(JSON.stringify(pelvicRepeaters.fibroids)),
       rightOvarianLesions: JSON.parse(JSON.stringify(pelvicRepeaters.rightOvarianLesions)),
       leftOvarianLesions: JSON.parse(JSON.stringify(pelvicRepeaters.leftOvarianLesions)),
@@ -637,6 +708,8 @@ function getPelvicReportSections() {
     addSection("Urinary Bladder", data.bladder);
     addSection("Prostate Gland", data.prostate);
     addSection("Seminal Vesicles & Space", data.seminalVesicles);
+    addSection("Right Kidney (if assessed)", data.rightKidney);
+    addSection("Left Kidney (if assessed)", data.leftKidney);
   } else {
     addSection("Uterus", data.uterus);
     addSection("Endometrium", data.endometrium);
@@ -646,6 +719,8 @@ function getPelvicReportSections() {
     addSection("Adnexa", data.adnexa);
     addSection("Urinary Bladder Assessment", data.bladder);
     addSection("Pouch of Douglas", data.pod);
+    addSection("Right Kidney (if assessed)", data.rightKidney);
+    addSection("Left Kidney (if assessed)", data.leftKidney);
     if (data.fibroids) data.fibroids.forEach(function (fibroid, index) {
       if (!fibroid.type && !fibroid.location && !fibroid.length && !fibroid.ap && !fibroid.transverse) return;
       var rows = [];
@@ -715,6 +790,28 @@ function setPelvicData(data) {
     mpelvic_ur_r: data.seminalVesicles && data.seminalVesicles["Right Distal Ureter"],
     mpelvic_ur_l: data.seminalVesicles && data.seminalVesicles["Left Distal Ureter"],
     mpelvic_rvp: data.seminalVesicles && data.seminalVesicles["Rectovesical Pouch"],
+    pelvic_rk_visualisation: data.rightKidney && data.rightKidney.Visualisation,
+    pelvic_rk_length: data.rightKidney && data.rightKidney.Length,
+    pelvic_rk_ap: data.rightKidney && data.rightKidney["AP Diameter"],
+    pelvic_rk_transverse: data.rightKidney && data.rightKidney["Transverse Diameter"],
+    pelvic_rk_echo: data.rightKidney && data.rightKidney.Echotexture,
+    pelvic_rk_cmd: data.rightKidney && data.rightKidney["Corticomedullary differentiation"],
+    pelvic_rk_collecting: data.rightKidney && data.rightKidney["Collecting system"],
+    pelvic_rk_calculus: data.rightKidney && data.rightKidney.Calculus,
+    pelvic_rk_cyst: data.rightKidney && data.rightKidney.Cyst,
+    pelvic_rk_mass: data.rightKidney && data.rightKidney.Mass,
+    pelvic_rk_other: data.rightKidney && data.rightKidney["Other Findings"],
+    pelvic_lk_visualisation: data.leftKidney && data.leftKidney.Visualisation,
+    pelvic_lk_length: data.leftKidney && data.leftKidney.Length,
+    pelvic_lk_ap: data.leftKidney && data.leftKidney["AP Diameter"],
+    pelvic_lk_transverse: data.leftKidney && data.leftKidney["Transverse Diameter"],
+    pelvic_lk_echo: data.leftKidney && data.leftKidney.Echotexture,
+    pelvic_lk_cmd: data.leftKidney && data.leftKidney["Corticomedullary differentiation"],
+    pelvic_lk_collecting: data.leftKidney && data.leftKidney["Collecting system"],
+    pelvic_lk_calculus: data.leftKidney && data.leftKidney.Calculus,
+    pelvic_lk_cyst: data.leftKidney && data.leftKidney.Cyst,
+    pelvic_lk_mass: data.leftKidney && data.leftKidney.Mass,
+    pelvic_lk_other: data.leftKidney && data.leftKidney["Other Findings"],
     mpelvic_add: data.additional
   } : {
     pelvic_u_visualisation: data.uterus && data.uterus.Visualisation,
@@ -764,6 +861,28 @@ function setPelvicData(data) {
     pelvic_b_pvr: data.bladder && data.bladder["Post-Void Residual"],
     pelvic_pod_fluid: data.pod && data.pod["Free Fluid"],
     pelvic_pod_depth: data.pod && data.pod["Fluid Depth"],
+    pelvic_rk_visualisation: data.rightKidney && data.rightKidney.Visualisation,
+    pelvic_rk_length: data.rightKidney && data.rightKidney.Length,
+    pelvic_rk_ap: data.rightKidney && data.rightKidney["AP Diameter"],
+    pelvic_rk_transverse: data.rightKidney && data.rightKidney["Transverse Diameter"],
+    pelvic_rk_echo: data.rightKidney && data.rightKidney.Echotexture,
+    pelvic_rk_cmd: data.rightKidney && data.rightKidney["Corticomedullary differentiation"],
+    pelvic_rk_collecting: data.rightKidney && data.rightKidney["Collecting system"],
+    pelvic_rk_calculus: data.rightKidney && data.rightKidney.Calculus,
+    pelvic_rk_cyst: data.rightKidney && data.rightKidney.Cyst,
+    pelvic_rk_mass: data.rightKidney && data.rightKidney.Mass,
+    pelvic_rk_other: data.rightKidney && data.rightKidney["Other Findings"],
+    pelvic_lk_visualisation: data.leftKidney && data.leftKidney.Visualisation,
+    pelvic_lk_length: data.leftKidney && data.leftKidney.Length,
+    pelvic_lk_ap: data.leftKidney && data.leftKidney["AP Diameter"],
+    pelvic_lk_transverse: data.leftKidney && data.leftKidney["Transverse Diameter"],
+    pelvic_lk_echo: data.leftKidney && data.leftKidney.Echotexture,
+    pelvic_lk_cmd: data.leftKidney && data.leftKidney["Corticomedullary differentiation"],
+    pelvic_lk_collecting: data.leftKidney && data.leftKidney["Collecting system"],
+    pelvic_lk_calculus: data.leftKidney && data.leftKidney.Calculus,
+    pelvic_lk_cyst: data.leftKidney && data.leftKidney.Cyst,
+    pelvic_lk_mass: data.leftKidney && data.leftKidney.Mass,
+    pelvic_lk_other: data.leftKidney && data.leftKidney["Other Findings"],
     pelvic_add: data.additional
   };
   for (var id in fields) {

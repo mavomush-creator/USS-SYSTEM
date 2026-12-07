@@ -373,7 +373,9 @@ function renderMeasurementsPdf(doc, examType, margin, contentW, pageW, pageH, y,
         var maleSections = [
           { title: "Urinary Bladder", obj: pd.bladder },
           { title: "Prostate Gland", obj: pd.prostate },
-          { title: "Seminal Vesicles & Space", obj: pd.seminalVesicles }
+          { title: "Seminal Vesicles & Space", obj: pd.seminalVesicles },
+          { title: "Right Kidney (if assessed)", obj: pd.rightKidney },
+          { title: "Left Kidney (if assessed)", obj: pd.leftKidney }
         ];
 
         for (var msi = 0; msi < maleSections.length; msi++) {
@@ -411,7 +413,9 @@ function renderMeasurementsPdf(doc, examType, margin, contentW, pageW, pageH, y,
           { title: "Left Ovary", obj: pd.leftOvary },
           { title: "Adnexa", obj: pd.adnexa },
           { title: "Urinary Bladder Assessment", obj: pd.bladder },
-          { title: "Pouch of Douglas", obj: pd.pod }
+          { title: "Pouch of Douglas", obj: pd.pod },
+          { title: "Right Kidney (if assessed)", obj: pd.rightKidney },
+          { title: "Left Kidney (if assessed)", obj: pd.leftKidney }
         ];
 
         for (var fsi = 0; fsi < femaleSections.length; fsi++) {
