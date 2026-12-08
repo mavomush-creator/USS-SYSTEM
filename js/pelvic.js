@@ -708,8 +708,8 @@ function getPelvicReportSections() {
     addSection("Urinary Bladder", data.bladder);
     addSection("Prostate Gland", data.prostate);
     addSection("Seminal Vesicles & Space", data.seminalVesicles);
-    addSection("Right Kidney (if assessed)", data.rightKidney);
-    addSection("Left Kidney (if assessed)", data.leftKidney);
+    addSection("Right Kidney", data.rightKidney);
+    addSection("Left Kidney", data.leftKidney);
   } else {
     addSection("Uterus", data.uterus);
     addSection("Endometrium", data.endometrium);
@@ -719,8 +719,8 @@ function getPelvicReportSections() {
     addSection("Adnexa", data.adnexa);
     addSection("Urinary Bladder Assessment", data.bladder);
     addSection("Pouch of Douglas", data.pod);
-    addSection("Right Kidney (if assessed)", data.rightKidney);
-    addSection("Left Kidney (if assessed)", data.leftKidney);
+    addSection("Right Kidney", data.rightKidney);
+    addSection("Left Kidney", data.leftKidney);
     if (data.fibroids) data.fibroids.forEach(function (fibroid, index) {
       if (!fibroid.type && !fibroid.location && !fibroid.length && !fibroid.ap && !fibroid.transverse) return;
       var rows = [];

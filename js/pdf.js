@@ -13,31 +13,34 @@ var defaultLogoDataUrl = null;
     xhr.onload = function () {
       if (xhr.status === 200) {
         var reader = new FileReader();
-        reader.onload = function (e) { defaultLogoDataUrl = e.target.result; };
+        reader.onload = function (event) { defaultLogoDataUrl = event.target.result; };
         reader.readAsDataURL(xhr.response);
       }
     };
     xhr.send();
-  } catch (e) {}
+  } catch (error) {
+    console.warn("The default facility logo could not be loaded for PDF export.", error);
+  }
 })();
 
 async function generateAndSavePdf() {
   try {
-    if (typeof printReportPreview !== "function") {
-      throw new Error("The report preview is not available for PDF printing.");
+    if (!window.jspdf || typeof window.jspdf.jsPDF !== "function") {
+      throw new Error("The PDF library is not available. Refresh the application and try again.");
     }
-    printReportPreview(buildFilename().replace(/\.pdf$/i, ""));
-  } catch (err) {
-    console.error(err);
-    alert("PDF generation failed: " + (err && err.message ? err.message : err));
+    var doc = await buildPdf();
+    await savePdf(doc, buildFilename());
+  } catch (error) {
+    console.error(error);
+    alert("PDF generation failed: " + (error && error.message ? error.message : error));
   }
 }
 
 function buildFilename() {
-  var p = getPatientData();
-  var name = (p.name || "PATIENT").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  var patient = getPatientData();
+  var name = (patient.name || "PATIENT").toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
   if (!name) name = "PATIENT";
-  var examType = typeof normalizeExamType === "function" ? normalizeExamType(p.examType) : p.examType;
+  var examType = typeof normalizeExamType === "function" ? normalizeExamType(patient.examType) : patient.examType;
   var examLabel = examType ? String(examType).toUpperCase() + "_USS" : "USS";
   var trimester = "";
   if (examType === "obstetric" && typeof getObstetricData === "function") {
@@ -46,502 +49,332 @@ function buildFilename() {
       trimester = "_" + String(obstetricData.trimester).toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
     }
   }
-  var date = String(p.date || new Date().toISOString().slice(0, 10))
+  var date = String(patient.date || new Date().toISOString().slice(0, 10))
     .replace(/[^0-9]+/g, "_").replace(/^_+|_+$/g, "");
   return name + "_" + examLabel + trimester + "_" + date + ".pdf";
 }
 
 async function buildPdf() {
-  var jsPDF = window.jspdf.jsPDF;
-  var doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-  var pageW = doc.internal.pageSize.getWidth();
-  var pageH = doc.internal.pageSize.getHeight();
-  
-  var margin = 10;
-  var contentW = pageW - margin * 2;
-  var y = margin;
+  if (!window.jspdf || typeof window.jspdf.jsPDF !== "function") {
+    throw new Error("The PDF library is not available. Refresh the application and try again.");
+  }
 
-  var s = typeof appSettings !== "undefined" ? appSettings : {};
-  var p = getPatientData();
-  var findings = val("findingsText");
-  var conclusion = val("conclusionText");
-  var clinicianName = val("clinicianName");
-  var reportDT = val("reportDateTime");
-  var signature = val("signatureText");
-  var logoSrc = s.logoDataUrl || defaultLogoDataUrl;
+  var report = document.getElementById("reportPreview");
+  if (!report || !report.firstElementChild || !report.offsetWidth) {
+    throw new Error("The Live Report Preview is unavailable. Open the report preview and try again.");
+  }
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
 
-  function ensureSpace(needed) {
-    if (y + needed > pageH - margin - 8) {
-      doc.addPage();
-      y = margin;
+  var clone = report.cloneNode(true);
+  copyReportComputedStyles(report, clone);
+  clone.style.width = report.offsetWidth + "px";
+  clone.style.height = "auto";
+  clone.style.minHeight = "297mm";
+  clone.style.margin = "0";
+  clone.style.boxShadow = "none";
+  clone.style.overflow = "visible";
+  clone.style.transform = "none";
+  clone.style.zoom = "1";
+  clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+
+  var signoffs = clone.querySelectorAll(".report-facility-signoff");
+  for (var signoffIndex = 0; signoffIndex < signoffs.length; signoffIndex++) {
+    signoffs[signoffIndex].style.display = "none";
+  }
+  await embedReportImages(report, clone);
+
+  var stage = document.createElement("div");
+  stage.style.position = "fixed";
+  stage.style.left = "-100000px";
+  stage.style.top = "0";
+  stage.style.width = report.offsetWidth + "px";
+  stage.style.zIndex = "-1";
+  stage.appendChild(clone);
+  document.body.appendChild(stage);
+
+  try {
+    await waitForReportImages(clone);
+    var dimensions = measureReportClone(clone);
+    var layout = chooseReportPdfLayout(dimensions.width, dimensions.height, dimensions.breaks);
+    var naturalScale = 210 / dimensions.width;
+
+    if (layout.scale < naturalScale * 0.92) {
+      compactReportClone(clone);
+      dimensions = measureReportClone(clone);
+      layout = chooseReportPdfLayout(dimensions.width, dimensions.height, dimensions.breaks);
     }
-  }
 
-  function addText(text, size, bold, color) {
-    if (!text) return;
-    doc.setFontSize(size || 9.5);
-    doc.setFont("helvetica", bold ? "bold" : "normal");
-    if (color) doc.setTextColor.apply(doc, color); else doc.setTextColor(31, 41, 55);
-    var lines = doc.splitTextToSize(text, contentW);
-    for (var i = 0; i < lines.length; i++) {
-      ensureSpace(4.5);
-      doc.text(lines[i], margin, y);
-      y += 4.5;
+    var rasterScale = Math.min(3, Math.sqrt(16000000 / (dimensions.width * dimensions.height)));
+    rasterScale = Math.min(rasterScale, 30000 / dimensions.width, 30000 / dimensions.height);
+    if (!isFinite(rasterScale) || rasterScale <= 0) {
+      throw new Error("The report is too large to render as a high-resolution PDF.");
     }
+
+    var canvas = await renderReportCloneToCanvas(clone, dimensions.width, dimensions.height, rasterScale);
+    var jsPDF = window.jspdf.jsPDF;
+    var doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+    var pageW = doc.internal.pageSize.getWidth();
+    var pageH = doc.internal.pageSize.getHeight();
+    var pageTop = 5;
+    var pageBottom = 13;
+    var segments = layout.pages === 1
+      ? [{ start: 0, end: dimensions.height }]
+      : [{ start: 0, end: layout.split }, { start: layout.split, end: dimensions.height }];
+    var facilityName = typeof appSettings !== "undefined" && appSettings.facilityName
+      ? appSettings.facilityName
+      : "ALPHA HEALTH CENTRE III";
+
+    segments.forEach(function (segment, index) {
+      if (index > 0) doc.addPage();
+
+      var sourceTop = Math.round(segment.start * rasterScale);
+      var sourceBottom = Math.round(segment.end * rasterScale);
+      var sliceHeight = Math.max(1, sourceBottom - sourceTop);
+      var pageCanvas = document.createElement("canvas");
+      pageCanvas.width = canvas.width;
+      pageCanvas.height = sliceHeight;
+      var context = pageCanvas.getContext("2d");
+      if (!context) throw new Error("Could not prepare the PDF page image.");
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+      context.drawImage(canvas, 0, sourceTop, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
+
+      var imageWidth = dimensions.width * layout.scale;
+      var imageHeight = sliceHeight / rasterScale * layout.scale;
+      doc.addImage(pageCanvas.toDataURL("image/png"), "PNG", (pageW - imageWidth) / 2, pageTop, imageWidth, imageHeight);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.5);
+      doc.setTextColor(107, 114, 128);
+      var footer = facilityName + ", USS REPORTING SYSTEM | Page " + (index + 1) + " of " + segments.length;
+      doc.text(footer, pageW - 8, pageH - pageBottom / 2, {
+        align: "right",
+        maxWidth: pageW - 16
+      });
+    });
+
+    return doc;
+  } finally {
+    if (stage.parentNode) stage.parentNode.removeChild(stage);
   }
-
-  function addSectionTitle(title) {
-    ensureSpace(8);
-    y += 1.5;
-    doc.setFontSize(10.5);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(30, 58, 138);
-    doc.text(title, margin, y);
-    y += 1.5;
-    doc.setDrawColor(13, 148, 136);
-    doc.setLineWidth(0.5);
-    doc.line(margin, y, pageW - margin, y);
-    y += 4;
-  }
-
-  // ==========================================
-  // FIXED HEADER (PREVENTS OVERLAP IN ALL CASES)
-  // ==========================================
-  var headerCenter = pageW / 2;
-  var logoRendered = false;
-  var logoAreaHeight = 18;
-
-  if (logoSrc) {
-    try {
-      var imgProps = doc.getImageProperties(logoSrc);
-      var logoW = 18;
-      var logoH = (imgProps.height / imgProps.width) * logoW;
-
-      if (logoH > logoAreaHeight) {
-        logoH = logoAreaHeight;
-        logoW = (imgProps.width / imgProps.height) * logoH;
-      }
-
-      doc.addImage(
-        logoSrc,
-        imgProps.fileType || "PNG",
-        headerCenter - logoW / 2,
-        y,
-        logoW,
-        logoH
-      );
-      
-      logoRendered = true;
-      y += logoH + 4;
-    } catch (e) {
-      console.warn("Logo rendering failed:", e);
-    }
-  }
-
-  if (!logoRendered) {
-    y += 2;
-  }
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.setTextColor(30, 58, 138);
-  doc.text(s.facilityName || "ALPHA HEALTH CENTRE III", headerCenter, y, { align: "center" });
-  y += 5;
-
-  if (s.address) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(107, 114, 128);
-    doc.text(s.address, headerCenter, y, { align: "center" });
-    y += 4;
-  }
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(107, 114, 128);
-  var contactStr = "Tel: " + (s.phone || "") + "  |  Email: " + (s.email || "");
-  doc.text(contactStr, headerCenter, y, { align: "center" });
-  y += 5;
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(30, 58, 138);
-  doc.text("ULTRASOUND SCAN REPORT", headerCenter, y, { align: "center" });
-  y += 4;
-
-  doc.setFontSize(8.5);
-  doc.setTextColor(13, 148, 136);
-  doc.text("SONOGRAPHIC EXAMINATION", headerCenter, y, { align: "center" });
-  y += 3.5;
-
-  doc.setDrawColor(13, 148, 136);
-  doc.setLineWidth(0.6);
-  doc.line(margin, y, pageW - margin, y);
-  y += 5;
-
-  doc.setTextColor(31, 41, 55);
-
-  // ==========================================
-  // PATIENT & EXAMINATION DETAILS
-  // ==========================================
-  addSectionTitle("PATIENT & EXAMINATION DETAILS");
-  var kvRows = [
-    ["Patient name", p.name || "", "Age / Sex", (p.age || "") + " / " + (p.sex || "")],
-    ["OPD / Patient No", p.number || "", "Examination date", p.date || ""],
-    ["Examination type", p.examType ? p.examType.toUpperCase() + " USS" : "", "Technique", p.technique || ""],
-    ["Referring clinician", p.referring || "", "Contact number", p.contact || ""]
-  ];
-
-  doc.autoTable({
-    startY: y,
-    head: [],
-    body: kvRows,
-    theme: "plain",
-    styles: { fontSize: 8.5, cellPadding: 1 },
-    columnStyles: {
-      0: { fontStyle: "bold", textColor: [30, 58, 138], cellWidth: 35 },
-      1: { cellWidth: 55 },
-      2: { fontStyle: "bold", textColor: [30, 58, 138], cellWidth: 35 },
-      3: { cellWidth: contentW - 125 }
-    },
-    margin: { left: margin, right: margin }
-  });
-  y = doc.lastAutoTable.finalY + 2;
-
-  // ==========================================
-  // CLINICAL INDICATION & FINDINGS
-  // ==========================================
-  if (p.indication) {
-    addSectionTitle("CLINICAL INFORMATION");
-    addText("Clinical indication: " + p.indication, 9);
-  }
-
-  addSectionTitle("ULTRASOUND FINDINGS");
-  addText(findings || "No findings recorded.", 9);
-
-  // ==========================================
-  // MEASUREMENTS & EXTRAS MODULE
-  // ==========================================
-  if (p.examType) {
-    y = renderMeasurementsPdf(doc, p.examType, margin, contentW, pageW, pageH, y, addSectionTitle, ensureSpace);
-  }
-
-  // ==========================================
-  // ULTRASOUND IMAGES
-  // ==========================================
-  var imgs = (appState && appState.images) ? appState.images.filter(Boolean) : [];
-  if (imgs.length > 0) {
-    addSectionTitle("ULTRASOUND IMAGES");
-    y = renderImagesPdf(doc, imgs, margin, contentW, pageW, pageH, y, ensureSpace);
-  }
-
-  // ==========================================
-  // CONCLUSION & CLINICIAN
-  // ==========================================
-  addSectionTitle("CONCLUSION");
-  addText(conclusion || "N/A", 9);
-
-  addSectionTitle("REPORTING CLINICIAN");
-  addText("Name: " + clinicianName, 9);
-  addText("Date & time: " + reportDT, 9);
-  if (signature) addText("Signature: " + signature, 9);
-  
-  y += 2;
-  addText("Disclaimer: This report is based on the sonographic findings obtained during the examination. All measurements and interpretations should be considered in conjunction with clinical presentation.", 7.5, false, [107, 114, 128]);
-
-  // ==========================================
-  // FOOTER & PAGE NUMBERING
-  // ==========================================
-  var totalPages = doc.getNumberOfPages();
-  for (var pg = 1; pg <= totalPages; pg++) {
-    doc.setPage(pg);
-    doc.setFontSize(7.5);
-    doc.setTextColor(107, 114, 128);
-    var facilityTitle = s.facilityName || "Alpha Health Centre III";
-    doc.text(facilityTitle + " - Ultrasound Reporting System | Page " + pg + " of " + totalPages, pageW / 2, pageH - 5, { align: "center" });
-  }
-
-  return doc;
 }
 
-function renderMeasurementsPdf(doc, examType, margin, contentW, pageW, pageH, y, addSectionTitle, ensureSpace) {
-  if (examType === "obstetric") {
-    var d = typeof getObstetricData === "function" ? getObstetricData() : null;
-    if (!d) return y;
-
-    addSectionTitle("RELEVANT STRUCTURED EXAMINATION MEASUREMENTS");
-
-    if (d.trimester) {
-      doc.setFontSize(9);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(30, 58, 138);
-      ensureSpace(4);
-      doc.text("Trimester: " + (typeof trimesterLabel === "function" ? trimesterLabel(d.trimester) : d.trimester), margin, y);
-      y += 4;
-      doc.setTextColor(31, 41, 55);
-    }
-
-    if (d.measurementDefs && d.measurementDefs.length > 0) {
-      var relevantDefs = d.measurementDefs.filter(function (m) {
-        return d.fetuses.slice(0, d.fetusCount).some(function (fetus) {
-          var value = fetus.measurements[m.key];
-          return value != null && String(value).trim() !== "";
-        });
-      });
-
-      if (relevantDefs.length > 0) {
-        if (d.fetusCount > 1) {
-          var measurementHeaders = ["Parameter"];
-          for (var fetusIndex = 0; fetusIndex < d.fetusCount; fetusIndex++) {
-            measurementHeaders.push("Fetus " + (fetusIndex + 1));
-          }
-          measurementHeaders.push("Average");
-
-          doc.autoTable({
-            startY: y,
-            head: [measurementHeaders],
-            body: relevantDefs.map(function (m) {
-              var row = [m.label];
-              d.fetuses.slice(0, d.fetusCount).forEach(function (fetus) {
-                var value = fetus.measurements[m.key];
-                row.push(value ? (typeof getObstetricMeasurementText === "function"
-                  ? getObstetricMeasurementText(m, value)
-                  : value + " " + m.unit) : "-");
-              });
-              var averageExcluded = m.key === "EFW" || m.key === "FHR";
-              var average = averageExcluded ? null : getObstetricAverage(
-                d.fetuses.slice(0, d.fetusCount).map(function (fetus) { return fetus.measurements[m.key]; })
-              );
-              var averageText = average == null ? "-" : (typeof getObstetricMeasurementText === "function"
-                ? getObstetricMeasurementText(m, average.toFixed(1))
-                : average.toFixed(1) + " " + m.unit);
-              row.push(averageText);
-              return row;
-            }),
-            styles: { fontSize: 8, cellPadding: 1 },
-            headStyles: { fillColor: [234, 242, 251], textColor: [30, 58, 138], fontStyle: "bold" },
-            margin: { left: margin, right: margin }
-          });
-        } else {
-          doc.autoTable({
-            startY: y,
-            head: [["Parameter", "Measurement", "Unit"]],
-            body: relevantDefs.map(function (m) {
-              var value = d.fetuses[0].measurements[m.key];
-              var text = value ? (typeof getObstetricMeasurementText === "function"
-                ? getObstetricMeasurementText(m, value)
-                : value + " " + m.unit) : "-";
-              return [m.label, text, m.unit];
-            }),
-            styles: { fontSize: 8, cellPadding: 1 },
-            headStyles: { fillColor: [234, 242, 251], textColor: [30, 58, 138], fontStyle: "bold" },
-            margin: { left: margin, right: margin }
-          });
-        }
-        y = doc.lastAutoTable.finalY + 2;
-      }
-    }
-
-    var f = d.fields || {};
-    var extras = [];
-    if (f.ga) extras.push(["Gestational age", f.ga]);
-    if (f.edd) extras.push(["EDD", f.edd]);
-    if (f.cardiac) extras.push(["Fetal cardiac activity", f.cardiac]);
-    if (f.presentation) extras.push(["Fetal presentation", f.presentation]);
-    if (f.lie) extras.push(["Fetal lie", f.lie]);
-    if (f.placentaLoc) extras.push(["Placental location", f.placentaLoc]);
-    if (f.af) extras.push(["Amniotic fluid", f.af]);
-
-    if (extras.length) {
-      doc.autoTable({
-        startY: y,
-        head: [],
-        body: extras,
-        theme: "plain",
-        styles: { fontSize: 8, cellPadding: 1 },
-        columnStyles: { 0: { fontStyle: "bold", textColor: [30, 58, 138], cellWidth: 45 }, 1: { cellWidth: contentW - 45 } },
-        margin: { left: margin, right: margin }
-      });
-      y = doc.lastAutoTable.finalY + 2;
-    }
-  } else if (examType === "pelvic") {
-    var pd = typeof getPelvicData === "function" ? getPelvicData() : null;
-    if (pd) {
-      addSectionTitle("RELEVANT STRUCTURED EXAMINATION MEASUREMENTS");
-
-      if (pd.isMale) {
-        var maleSections = [
-          { title: "Urinary Bladder", obj: pd.bladder },
-          { title: "Prostate Gland", obj: pd.prostate },
-          { title: "Seminal Vesicles & Space", obj: pd.seminalVesicles },
-          { title: "Right Kidney (if assessed)", obj: pd.rightKidney },
-          { title: "Left Kidney (if assessed)", obj: pd.leftKidney }
-        ];
-
-        for (var msi = 0; msi < maleSections.length; msi++) {
-          var msec = maleSections[msi];
-          var mrows = [];
-          for (var mk in msec.obj) {
-            if (msec.obj[mk] && String(msec.obj[mk]).trim() !== "") {
-              mrows.push([mk, msec.obj[mk]]);
-            }
-          }
-          if (mrows.length) {
-            doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(30, 58, 138);
-            ensureSpace(5); doc.text(msec.title, margin, y); y += 4; doc.setTextColor(31, 41, 55);
-            if (typeof formatReportDimensionRows === "function") {
-              mrows = formatReportDimensionRows(mrows, {
-                allowSingleDimension: true,
-                widthAsAp: msec.title === "Prostate Gland",
-                textOrder: msec.title === "Prostate Gland" ? "lengthWidthAp" : "",
-                requireCompleteDimensionsForVolumes: true
-              });
-            }
-            doc.autoTable({
-              startY: y, head: [], body: mrows, theme: "plain",
-              styles: { fontSize: 8, cellPadding: 1 },
-              columnStyles: { 0: { fontStyle: "bold", textColor: [30, 58, 138], cellWidth: 45 }, 1: { cellWidth: contentW - 45 } },
-              margin: { left: margin, right: margin }
-            });
-            y = doc.lastAutoTable.finalY + 2;
-          }
-        }
-      } else {
-        var femaleSections = [
-          { title: "Uterus", obj: pd.uterus },
-          { title: "Right Ovary", obj: pd.rightOvary },
-          { title: "Left Ovary", obj: pd.leftOvary },
-          { title: "Adnexa", obj: pd.adnexa },
-          { title: "Urinary Bladder Assessment", obj: pd.bladder },
-          { title: "Pouch of Douglas", obj: pd.pod },
-          { title: "Right Kidney (if assessed)", obj: pd.rightKidney },
-          { title: "Left Kidney (if assessed)", obj: pd.leftKidney }
-        ];
-
-        for (var fsi = 0; fsi < femaleSections.length; fsi++) {
-          var fsec = femaleSections[fsi];
-          var frows = [];
-          for (var fk in fsec.obj) {
-            if (fsec.obj[fk] && String(fsec.obj[fk]).trim() !== "") {
-              frows.push([fk, fsec.obj[fk]]);
-            }
-          }
-          if (frows.length) {
-            doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(30, 58, 138);
-            ensureSpace(5); doc.text(fsec.title, margin, y); y += 4; doc.setTextColor(31, 41, 55);
-            if (typeof formatReportDimensionRows === "function") {
-              frows = formatReportDimensionRows(frows, {
-                allowSingleDimension: true,
-                widthAsAp: fsec.title === "Right Ovary" || fsec.title === "Left Ovary",
-                textOrder: fsec.title === "Uterus" ? "lengthWidthAp" : "",
-                requireCompleteDimensionsForVolumes: true
-              });
-            }
-            doc.autoTable({
-              startY: y, head: [], body: frows, theme: "plain",
-              styles: { fontSize: 8, cellPadding: 1 },
-              columnStyles: { 0: { fontStyle: "bold", textColor: [30, 58, 138], cellWidth: 45 }, 1: { cellWidth: contentW - 45 } },
-              margin: { left: margin, right: margin }
-            });
-            y = doc.lastAutoTable.finalY + 2;
-          }
-        }
-      }
-
-      if (pd.additional && pd.additional.trim() !== "") {
-        doc.setFontSize(8.5); doc.setFont("helvetica", "bold"); doc.setTextColor(30, 58, 138);
-        ensureSpace(5); doc.text("Additional Findings", margin, y); y += 4; doc.setTextColor(31, 41, 55);
-        addText(pd.additional, 8.5);
-      }
-    }
-  } else if (examType === "abdominal") {
-    var abdominalSections = typeof getAbdominalReportSections === "function"
-      ? getAbdominalReportSections()
-      : [];
-    for (var abdominalIndex = 0; abdominalIndex < abdominalSections.length; abdominalIndex++) {
-      var abdominalSection = abdominalSections[abdominalIndex];
-      addSectionTitle(abdominalSection.title);
-      for (var abdominalGroupIndex = 0; abdominalGroupIndex < abdominalSection.groups.length; abdominalGroupIndex++) {
-        var abdominalGroup = abdominalSection.groups[abdominalGroupIndex];
-        if (abdominalGroup.title) {
-          doc.setFontSize(8.5);
-          doc.setFont("helvetica", "bold");
-          doc.setTextColor(30, 58, 138);
-          ensureSpace(5);
-          doc.text(abdominalGroup.title, margin, y);
-          y += 4;
-          doc.setTextColor(31, 41, 55);
-        }
-        var abdominalRows = abdominalGroup.rows;
-        if (typeof formatReportDimensionRows === "function") {
-          var isRenalDimensions = abdominalSection.title === "Right kidney" || abdominalSection.title === "Left kidney";
-          var isGallbladderDimensions = abdominalSection.title === "Gallbladder" && abdominalGroup.title === "Size and wall";
-          abdominalRows = formatReportDimensionRows(abdominalRows, {
-            allowSingleDimension: isRenalDimensions || isGallbladderDimensions,
-            requireCompleteDimensionsForVolumes: true
-          });
-        }
-        if (abdominalRows.length) {
-          doc.autoTable({
-            startY: y,
-            head: [],
-            body: abdominalRows,
-            theme: "plain",
-            styles: { fontSize: 8, cellPadding: 1 },
-            columnStyles: { 0: { fontStyle: "bold", textColor: [30, 58, 138], cellWidth: 45 }, 1: { cellWidth: contentW - 45 } },
-            margin: { left: margin, right: margin }
-          });
-          y = doc.lastAutoTable.finalY + 2;
-        }
-      }
-    }
+function copyReportComputedStyles(source, clone) {
+  var computed = window.getComputedStyle(source);
+  for (var styleIndex = 0; styleIndex < computed.length; styleIndex++) {
+    var property = computed[styleIndex];
+    clone.style.setProperty(property, computed.getPropertyValue(property), computed.getPropertyPriority(property));
   }
-  return y;
+  for (var childIndex = 0; childIndex < source.children.length; childIndex++) {
+    if (clone.children[childIndex]) copyReportComputedStyles(source.children[childIndex], clone.children[childIndex]);
+  }
 }
 
-function renderImagesPdf(doc, imgs, margin, contentW, pageW, pageH, y, ensureSpace) {
-  var n = imgs.length;
-  var gap = 4;
-  var colW = (contentW - gap * (n - 1)) / n;
-  var maxImgH = 35;
+async function embedReportImages(source, clone) {
+  var originalImages = source.querySelectorAll("img");
+  var clonedImages = clone.querySelectorAll("img");
+  var settingsLogo = typeof appSettings !== "undefined" && typeof appSettings.logoDataUrl === "string"
+    ? appSettings.logoDataUrl
+    : defaultLogoDataUrl;
 
-  var props = imgs.map(function (im) {
-    try { return doc.getImageProperties(im.dataUrl); } catch (e) { return null; }
-  });
+  for (var imageIndex = 0; imageIndex < clonedImages.length; imageIndex++) {
+    var image = clonedImages[imageIndex];
+    var sourceValue = image.getAttribute("src") || "";
+    if (/^data:/i.test(sourceValue)) continue;
 
-  var heights = imgs.map(function (im, idx) {
-    var pr = props[idx];
-    if (!pr) return 25;
-    var calcH = (pr.height / pr.width) * colW;
-    return Math.min(calcH, maxImgH);
-  });
+    if (settingsLogo && /^data:/i.test(settingsLogo) &&
+        (image.classList.contains("report-logo") || image.classList.contains("report-watermark"))) {
+      image.setAttribute("src", settingsLogo);
+      continue;
+    }
 
-  var rowH = Math.max.apply(null, heights);
-  ensureSpace(rowH + 6);
+    var original = originalImages[imageIndex];
+    if (!original) throw new Error("A report image could not be prepared for PDF export.");
+    image.setAttribute("src", await reportImageToDataUrl(original));
+  }
+}
 
-  var startX = margin;
-  for (var i = 0; i < n; i++) {
-    var pr2 = props[i];
-    var h2 = heights[i];
-    var w2 = pr2 ? (pr2.width / pr2.height) * h2 : colW;
-    if (w2 > colW) { w2 = colW; }
-    
-    var x = startX + i * (colW + gap) + (colW - w2) / 2;
-    var imgY = y;
-
-    try {
-      var fmt = (pr2 && pr2.fileType) ? pr2.fileType : "JPEG";
-      doc.addImage(imgs[i].dataUrl, fmt, x, imgY, w2, h2);
-    } catch (e) {}
-
-    doc.setFontSize(7.5);
-    doc.setTextColor(107, 114, 128);
-    var cap = imgs[i].description || ("IMAGE " + (i + 1));
-    doc.text(cap, startX + i * (colW + gap) + colW / 2, y + rowH + 3, { align: "center" });
+async function reportImageToDataUrl(image) {
+  if (typeof image.decode === "function") {
+    await image.decode();
+  } else if (!image.complete) {
+    await new Promise(function (resolve, reject) {
+      image.onload = resolve;
+      image.onerror = function () { reject(new Error("A report image could not be loaded.")); };
+    });
+  }
+  if (!image.naturalWidth || !image.naturalHeight) {
+    throw new Error("A report image could not be loaded for PDF export.");
   }
 
-  y += rowH + 6;
-  return y;
+  var canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  var context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not prepare a report image for PDF export.");
+  try {
+    context.drawImage(image, 0, 0);
+    return canvas.toDataURL("image/png");
+  } catch (error) {
+    throw new Error("A report image could not be embedded in the PDF.");
+  }
+}
+
+async function waitForReportImages(report) {
+  var images = report.querySelectorAll("img");
+  for (var imageIndex = 0; imageIndex < images.length; imageIndex++) {
+    var image = images[imageIndex];
+    if (typeof image.decode === "function") await image.decode();
+    if (!image.naturalWidth || !image.naturalHeight) {
+      throw new Error("A report image could not be rendered in the PDF.");
+    }
+  }
+}
+
+function measureReportClone(report) {
+  var width = Math.ceil(report.offsetWidth);
+  var height = Math.ceil(Math.max(report.scrollHeight, report.offsetHeight));
+  if (!width || !height) throw new Error("The report preview has no printable content.");
+
+  var rootRect = report.getBoundingClientRect();
+  var rectScale = rootRect.width ? width / rootRect.width : 1;
+  var breakPositions = [];
+
+  function addBreak(element, edge) {
+    if (!element) return;
+    var rect = element.getBoundingClientRect();
+    var position = Math.round((rect[edge] - rootRect.top) * rectScale);
+    if (position > 1 && position < height - 1) breakPositions.push(position);
+  }
+
+  var content = report.querySelector(".report-content-layer");
+  if (content) {
+    var contentChildren = Array.prototype.slice.call(content.children);
+    contentChildren.forEach(function (element, index) {
+      var text = element.textContent.replace(/\s+/g, " ").trim().toUpperCase();
+      if (text.indexOf("PATIENT & EXAMINATION DETAILS") >= 0 ||
+          text.indexOf("ULTRASOUND FINDINGS") >= 0) {
+        addBreak(contentChildren[index + 1], "bottom");
+      } else if (text.indexOf("ULTRASOUND IMAGES") >= 0) {
+        addBreak(report.querySelector(".report-images"), "bottom");
+      }
+    });
+  }
+
+  var measurementRows = report.querySelectorAll(".report-measurement-row");
+  for (var rowIndex = 0; rowIndex < measurementRows.length; rowIndex++) {
+    addBreak(measurementRows[rowIndex], "bottom");
+  }
+
+  var tables = report.querySelectorAll("table");
+  for (var tableIndex = 0; tableIndex < tables.length; tableIndex++) {
+    if (!tables[tableIndex].closest(".report-measurement-row")) addBreak(tables[tableIndex], "bottom");
+  }
+
+  addBreak(report.querySelector(".report-ending-block"), "top");
+  breakPositions = breakPositions.filter(function (position, index, positions) {
+    return positions.indexOf(position) === index;
+  }).sort(function (a, b) { return a - b; });
+
+  return { width: width, height: height, breaks: breakPositions };
+}
+
+function compactReportClone(report) {
+  report.style.paddingTop = "4mm";
+  report.style.paddingBottom = "4mm";
+
+  var compactRows = report.querySelectorAll(".report-measurement-row");
+  for (var rowIndex = 0; rowIndex < compactRows.length; rowIndex++) {
+    compactRows[rowIndex].style.gap = "2mm";
+    compactRows[rowIndex].style.marginBottom = "1.5mm";
+  }
+
+  var columns = report.querySelectorAll(".report-measurement-column");
+  for (var columnIndex = 0; columnIndex < columns.length; columnIndex++) {
+    columns[columnIndex].style.gap = "1.5mm";
+  }
+
+  var titles = report.querySelectorAll(".report-section-title, .pelvic-report-organ-title");
+  for (var titleIndex = 0; titleIndex < titles.length; titleIndex++) {
+    titles[titleIndex].style.marginTop = "4px";
+    titles[titleIndex].style.marginBottom = "2px";
+  }
+
+  var tables = report.querySelectorAll("table");
+  for (var tableIndex = 0; tableIndex < tables.length; tableIndex++) {
+    tables[tableIndex].style.marginTop = "2px";
+    tables[tableIndex].style.marginBottom = "2px";
+    var cells = tables[tableIndex].querySelectorAll("th, td");
+    for (var cellIndex = 0; cellIndex < cells.length; cellIndex++) {
+      cells[cellIndex].style.padding = "1.5px 4px";
+      cells[cellIndex].style.lineHeight = "1.1";
+    }
+  }
+
+  var images = report.querySelectorAll(".report-image-item img");
+  for (var imageIndex = 0; imageIndex < images.length; imageIndex++) {
+    var maxHeight = parseFloat(window.getComputedStyle(images[imageIndex]).maxHeight);
+    if (isFinite(maxHeight) && maxHeight > 0) images[imageIndex].style.maxHeight = (maxHeight * 0.75) + "px";
+  }
+
+  var inlineHeadings = report.querySelectorAll(".report-content-layer > div[style]");
+  for (var headingIndex = 0; headingIndex < inlineHeadings.length; headingIndex++) {
+    if (inlineHeadings[headingIndex].style.borderBottom) {
+      inlineHeadings[headingIndex].style.marginTop = "4px";
+      inlineHeadings[headingIndex].style.marginBottom = "2px";
+    }
+  }
+}
+
+function chooseReportPdfLayout(width, height, breakPositions) {
+  var pageWidth = 210;
+  var pageHeight = 297;
+  var pageTop = 5;
+  var pageBottom = 13;
+  var usableHeight = pageHeight - pageTop - pageBottom;
+  var naturalScale = pageWidth / width;
+  var onePageScale = Math.min(naturalScale, usableHeight / height);
+
+  if (onePageScale >= naturalScale * 0.9) {
+    return { pages: 1, scale: onePageScale, split: null };
+  }
+
+  var best = null;
+  breakPositions.forEach(function (position) {
+    var firstHeight = position;
+    var secondHeight = height - position;
+    var scale = Math.min(naturalScale, usableHeight / firstHeight, usableHeight / secondHeight);
+    if (!best || scale > best.scale) best = { pages: 2, scale: scale, split: position };
+  });
+
+  if (best) return best;
+  return { pages: 1, scale: onePageScale, split: null };
+}
+
+async function renderReportCloneToCanvas(report, width, height, scale) {
+  var serialized = new XMLSerializer().serializeToString(report);
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height +
+    '" viewBox="0 0 ' + width + " " + height + '">' +
+    '<foreignObject x="0" y="0" width="' + width + '" height="' + height + '">' +
+    '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + width + 'px;height:' + height +
+    'px;overflow:visible;background:#fff">' + serialized + '</div></foreignObject></svg>';
+  var image = new Image();
+  await new Promise(function (resolve, reject) {
+    image.onload = resolve;
+    image.onerror = function () { reject(new Error("The report preview could not be rendered for PDF export.")); };
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  });
+
+  var canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(width * scale);
+  canvas.height = Math.ceil(height * scale);
+  var context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create the high-resolution PDF image.");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.scale(scale, scale);
+  context.drawImage(image, 0, 0, width, height);
+  return canvas;
 }
 
 async function savePdf(doc, filename) {
@@ -556,9 +389,9 @@ async function savePdf(doc, filename) {
       await writable.write(blob);
       await writable.close();
       return;
-    } catch (e) {
-      if (e && e.name === "AbortError") return;
-      console.warn("Save file picker bypassed, falling back to download:", e);
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
+      console.warn("Save file picker bypassed, falling back to download:", error);
     }
   }
   doc.save(filename);

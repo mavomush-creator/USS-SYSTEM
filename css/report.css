@@ -168,6 +168,9 @@
   page-break-inside: avoid;
   break-inside: avoid;
 }
+.report-measurement-row.pelvic-kidney-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .report-measurement-column {
   display: flex;
   flex-direction: column;
@@ -313,7 +316,7 @@
 
 @page {
   size: A4;
-  margin: 8mm 12mm;
+  margin: 8mm 12mm 14mm;
 }
 
 @media print {
@@ -367,12 +370,19 @@
     -webkit-print-color-adjust: exact;
   }
   body.printing-report .report-measurement-row,
-  body.printing-report .report-measurement-column,
+  body.printing-report .report-measurement-column {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
   body.printing-report .report-measurement-card,
   body.printing-report .report-ending-block,
   body.printing-report .report-table tr {
-    break-inside: auto;
-    page-break-inside: auto;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  body.printing-report .report-measurement-row.pelvic-kidney-row {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
   body.printing-report .report-facility-signoff {
     display: none !important;
@@ -405,8 +415,11 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4mm;
     margin-bottom: 3mm;
-    break-inside: avoid;
-    page-break-inside: avoid;
+    break-inside: auto;
+    page-break-inside: auto;
+  }
+  .report-measurement-row.pelvic-kidney-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media screen and (max-width: 900px) {
@@ -416,6 +429,9 @@
 }
 @media screen and (max-width: 560px) {
   .report-measurement-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .report-measurement-row.pelvic-kidney-row {
     grid-template-columns: minmax(0, 1fr);
   }
 }

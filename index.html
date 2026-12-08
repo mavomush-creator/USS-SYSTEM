@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>Alpha Health Centre III - Ultrasound Reporting System</title>
   <link rel="stylesheet" href="css/style.css?v=20261205s" />
-  <link rel="stylesheet" href="css/report.css?v=20261205t" />
+  <link rel="stylesheet" href="css/report.css?v=20261208a" />
   <script src="libraries/jspdf.umd.min.js?v=20261205s"></script>
   <script src="libraries/jspdf.plugin.autotable.min.js?v=20261205s"></script>
   <script src="js/measurements.js?v=20261205s"></script>
@@ -94,7 +94,7 @@
               <button type="button" id="exportJsonBtn" class="btn-secondary">Export JSON</button>
               <button type="button" id="importJsonBtn" class="btn-secondary">Import JSON</button>
               <input type="file" id="importJsonFile" accept="application/json" style="display:none;" />
-              <button type="button" id="generatePdfBtn" class="btn-primary" title="Choose Save as PDF in the print dialog, then select a local folder. Print the saved file later.">SAVE PDF</button>
+              <button type="button" id="generatePdfBtn" class="btn-primary" title="Generate and save a PDF without browser print headers or the local file URL.">SAVE PDF</button>
             </div>
           </section>
         </div>
@@ -173,18 +173,18 @@
       <div id="expandedPreview" class="report-page"></div>
     </div>
   </div>
-  <div id="reportPrintFooter" aria-hidden="true">ALPHA HEALTH CENTRE III - Ultrasound Reporting System</div>
+  <div id="reportPrintFooter" aria-hidden="true">ALPHA HEALTH CENTRE III, USS REPORTING SYSTEM</div>
   <script>
     window.onerror = function(m,s,l){ console.error('ERR',m,s,l); };
   </script>
   <script src="js/app.js?v=20261205s"></script>
   <script src="js/patient.js?v=20261205s"></script>
   <script src="js/obstetric.js?v=20261205s"></script>
-  <script src="js/pelvic.js?v=20261205s"></script>
+  <script src="js/pelvic.js?v=20261208a"></script>
   <script src="js/abdominal.js?v=20261205s"></script>
   <script src="js/images.js?v=20261205s"></script>
-  <script src="js/preview.js?v=20261205s"></script>
-  <script src="js/pdf.js?v=20261205s"></script>
+  <script src="js/preview.js?v=20261208b"></script>
+  <script src="js/pdf.js?v=20261208b"></script>
   <script src="js/storage.js?v=20261205s"></script>
   <script>
     getObAdditionalFields = function(tri) {

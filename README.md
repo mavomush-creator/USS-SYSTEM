@@ -43,7 +43,7 @@ No Node.js, no backend, no internet needed (libraries are stored locally).
 
 - Three examination modules: Obstetric (trimester-specific), Pelvic, Abdominal.
 - The abdominal module provides structured organ-by-organ assessments, conditional fields, measurement interpretations, and report-ready findings.
-- All three examination PDFs place structured findings in compact side-by-side columns where appropriate, stacking sections vertically within columns; wide obstetric anatomy and multiple-fetus tables remain full-width for readability.
+- All three examination PDFs place structured findings in compact side-by-side columns where appropriate, stacking sections vertically within columns; pelvic right and left kidney tables appear side by side, while wide obstetric anatomy and multiple-fetus tables remain full-width for readability.
 - The pelvic module has independent female and male templates, repeatable lesion records, dimension-based volume calculations, and sex-specific saved findings; completed pelvic findings are shared consistently by the live preview and PDF, with bladder assessment below Endometrium and Pouch of Douglas below Cervix.
 - Pelvic linear measurements are stored in millimetres. Uterine, ovarian, prostate, lesion, adnexal, and bladder dimension-based volumes use the ellipsoid coefficient 0.52; bladder volumes remain in mL, prostate volume in mL, and uterine/ovarian volumes in cm³.
 - Selecting an examination immediately switches the active module and report preview.
@@ -53,7 +53,8 @@ No Node.js, no backend, no internet needed (libraries are stored locally).
 - Up to 3 ultrasound images with individual resizing and descriptions.
 - Editable conclusion and reporting clinician.
 - Live A4 report preview.
-- Save PDFs from the browser print dialog by choosing "Save as PDF" and selecting a local folder.
+- Save generated PDFs directly, with report footers and page numbers but without browser-added file URLs.
+- Printed reports paginate at natural size, keep the conclusion and sign-off together, and include a footer on each page.
 - Generated PDF filenames include the patient name, examination type, and examination date; obstetric reports also include the trimester.
 - Draft save/open/edit/delete, JSON export/import, and automatic local restoration of the current unfinished examination.
 - Settings for facility info and logo.

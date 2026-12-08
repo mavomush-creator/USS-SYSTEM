@@ -12,6 +12,7 @@ function updatePreview() {
     var html = buildReportHtml();
     container.innerHTML = html;
     if (expanded) expanded.innerHTML = html;
+    updateReportPrintFooter();
     updateReportPreviewWarning(container);
   } catch (err) {
     console.error("Error generating Live Preview:", err);
@@ -44,9 +45,16 @@ function updateReportPreviewWarning(container) {
   var twoPageHeight = 2 * 270 * 96 / 25.4;
   var exceedsTwoPages = container.scrollHeight > twoPageHeight + 2;
   warning.textContent = exceedsTwoPages
-    ? "This report will be scaled as needed to fit within two A4 pages when saved as PDF."
+    ? "This report will span more than two A4 pages when saved as PDF."
     : "";
   warning.hidden = !exceedsTwoPages;
+}
+
+function updateReportPrintFooter() {
+  var footer = document.getElementById("reportPrintFooter");
+  if (!footer) return;
+  var settings = typeof appSettings !== "undefined" ? appSettings : {};
+  footer.textContent = (settings.facilityName || "ALPHA HEALTH CENTRE III") + ", USS REPORTING SYSTEM";
 }
 
 var reportPrintOriginalTitle = null;
@@ -57,7 +65,6 @@ function fitReportForPrint() {
   if (!report) throw new Error("The report preview is not available for printing.");
 
   var watermark = report.querySelector(".report-watermark-container");
-  var rows = Array.prototype.slice.call(report.querySelectorAll(".report-measurement-row"));
   reportPrintOriginalLayout = {
     report: report,
     reportStyles: {
@@ -69,10 +76,7 @@ function fitReportForPrint() {
       zoom: report.style.zoom
     },
     watermark: watermark,
-    watermarkMinHeight: watermark ? watermark.style.minHeight : "",
-    rows: rows.map(function (row) {
-      return { element: row, gridTemplateColumns: row.style.gridTemplateColumns };
-    })
+    watermarkMinHeight: watermark ? watermark.style.minHeight : ""
   };
 
   report.style.width = "186mm";
@@ -82,15 +86,6 @@ function fitReportForPrint() {
   report.style.boxSizing = "border-box";
   report.style.zoom = "1";
   if (watermark) watermark.style.minHeight = "0";
-  rows.forEach(function (row) {
-    row.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
-  });
-
-  var maxContentHeight = 2 * 270 * 96 / 25.4;
-  var scale = Math.min(1, maxContentHeight / report.scrollHeight);
-  if (scale < 1) scale *= 0.98;
-  report.style.zoom = String(scale);
-  report.style.width = (186 / scale) + "mm";
 }
 
 function restoreReportPrintLayout() {
@@ -100,9 +95,6 @@ function restoreReportPrintLayout() {
     state.report.style[property] = state.reportStyles[property];
   });
   if (state.watermark) state.watermark.style.minHeight = state.watermarkMinHeight;
-  state.rows.forEach(function (row) {
-    row.element.style.gridTemplateColumns = row.gridTemplateColumns;
-  });
   reportPrintOriginalLayout = null;
 }
 
@@ -529,11 +521,16 @@ function buildPreviewMeasurementsHtml(examType) {
       if (!pelvicSections.length) return "";
       var html = '<div class="report-section-title pelvic-report-title">PELVIC ULTRASOUND — ANATOMICAL ASSESSMENT</div><div class="pelvic-report-grid">';
       var pelvicSingleDimensionSections = ["Uterus", "Right Ovary", "Left Ovary", "Prostate Gland",
-        "Right Kidney (if assessed)", "Left Kidney (if assessed)", "Testes (if assessed)",
+        "Right Kidney", "Left Kidney", "Testes",
         "Right Adnexal Region", "Left Adnexal Region", "Urinary Bladder", "Pelvic Cavity",
         "Additional Pelvic Observations"];
       var pelvicColumns = [[], [], []];
+      var pelvicKidneys = [];
       pelvicSections.forEach(function (section) {
+        if (section.title === "Right Kidney" || section.title === "Left Kidney") {
+          pelvicKidneys.push(section);
+          return;
+        }
         var columnIndex = 0;
         if (section.title === "Endometrium" || section.title === "Urinary Bladder Assessment" || section.title === "Prostate Gland") {
           columnIndex = 1;
@@ -546,22 +543,19 @@ function buildPreviewMeasurementsHtml(examType) {
       pelvicColumns.forEach(function (columnSections) {
         html += '<div class="report-measurement-column">';
         columnSections.forEach(function (section) {
-          var reportRows = formatReportDimensionRows(section.rows, {
-            allowSingleDimension: pelvicSingleDimensionSections.indexOf(section.title) >= 0,
-            widthAsAp: section.title === "Right Ovary" || section.title === "Left Ovary",
-            textOrder: section.title === "Uterus" || section.title === "Prostate Gland" ? "lengthWidthAp" : "",
-            requireCompleteDimensionsForVolumes: true
-          });
-          html += '<section class="report-measurement-card pelvic-report-organ"><div class="pelvic-report-organ-title">' + escapeHtml(section.title) +
-            '</div><table class="report-table pelvic-report-table"><tbody>';
-          reportRows.forEach(function (row) {
-            html += '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + escapeHtml(row[1]).replace(/\n/g, "<br>") + '</td></tr>';
-          });
-          html += '</tbody></table></section>';
+          html += renderPelvicReportSection(section, pelvicSingleDimensionSections);
         });
         html += '</div>';
       });
       html += '</div>';
+      if (pelvicKidneys.length) {
+        html += '<div class="report-measurement-row pelvic-kidney-row">';
+        pelvicKidneys.forEach(function (section) {
+          html += '<div class="report-measurement-column">' +
+            renderPelvicReportSection(section, pelvicSingleDimensionSections) + '</div>';
+        });
+        html += '</div>';
+      }
       return html;
     } else if (et === "abdominal" && typeof getAbdominalData === "function") {
       var abdominalSections = getAbdominalReportSections();
@@ -595,4 +589,19 @@ function buildPreviewMeasurementsHtml(examType) {
     console.warn("Could not parse measurement data for preview:", e);
   }
   return '';
+}
+
+function renderPelvicReportSection(section, singleDimensionSections) {
+  var reportRows = formatReportDimensionRows(section.rows, {
+    allowSingleDimension: singleDimensionSections.indexOf(section.title) >= 0,
+    widthAsAp: section.title === "Right Ovary" || section.title === "Left Ovary",
+    textOrder: section.title === "Uterus" || section.title === "Prostate Gland" ? "lengthWidthAp" : "",
+    requireCompleteDimensionsForVolumes: true
+  });
+  var html = '<section class="report-measurement-card pelvic-report-organ"><div class="pelvic-report-organ-title">' +
+    escapeHtml(section.title) + '</div><table class="report-table pelvic-report-table"><tbody>';
+  reportRows.forEach(function (row) {
+    html += '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + escapeHtml(row[1]).replace(/\n/g, "<br>") + '</td></tr>';
+  });
+  return html + '</tbody></table></section>';
 }
