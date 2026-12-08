@@ -7,10 +7,11 @@
   padding: 8mm 12mm;
   background: #fff;
   box-shadow: 0 0 10px rgba(0,0,0,0.15);
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", Arial, sans-serif;
   font-size: 9pt;
   color: #1f2937;
   line-height: 1.2;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .report-watermark-container {
   position: relative;
@@ -38,7 +39,7 @@
   width: 100%;
   min-height: 32mm;
   padding-bottom: 2mm;
-  border-bottom: 1mm solid #8da7da;
+  border-bottom: 1mm solid #0f4c81;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
@@ -48,12 +49,17 @@
   align-items: center;
   justify-content: center;
   padding-right: 3mm;
-  border-right: 1mm solid #8da7da;
+  border-right: 0.4mm solid #0f4c81;
+  background: #f8fbff;
 }
 .report-logo {
   display: block;
-  width: 42mm;
+  width: 37mm;
   max-height: 27mm;
+  padding: 1.5mm;
+  border: 0.25mm solid #d5e2ef;
+  border-radius: 2mm;
+  background: #fff;
   object-fit: contain;
 }
 .report-letterhead-details {
@@ -63,14 +69,16 @@
   justify-content: center;
   min-width: 0;
   padding-left: 3mm;
-  color: #111;
-  font-family: Arial, Helvetica, sans-serif;
+  color: #111827;
+  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", Arial, sans-serif;
   font-weight: 400;
 }
 .report-facility {
   margin: 0 0 1.5mm;
   font-size: 17pt;
   font-weight: 700;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
   line-height: 1.05;
   overflow-wrap: anywhere;
 }
@@ -82,32 +90,51 @@
 }
 .report-document-title {
   margin-top: 3mm;
-  color: #1e3a8a;
+  padding: 2mm 3mm;
+  background: #0f4c81;
+  color: #fff;
   font-size: 11pt;
   font-weight: 700;
+  letter-spacing: 0.07em;
   text-align: center;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 .report-subtitle {
-  margin: 1mm 0 2mm;
-  color: #0d9488;
+  margin: 0 0 2mm;
+  padding: 1.5mm 2mm;
+  background: #e6f0fa;
+  color: #0f4c81;
   font-size: 8pt;
   font-weight: 600;
+  letter-spacing: 0.07em;
   text-align: center;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
+.report-section-heading,
 .report-section-title {
   margin: 8px 0 4px;
-  padding-bottom: 2px;
-  border-bottom: 1px solid #0d9488;
-  color: #1e3a8a;
+  padding: 5px 7px;
+  border: 0;
+  background: #0f4c81;
+  color: #fff;
   font-size: 9.5pt;
   font-weight: 700;
+  letter-spacing: 0.035em;
+  line-height: 1.2;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+  page-break-after: avoid;
+  break-after: avoid;
 }
 .report-table {
   width: 100%;
   margin: 4px 0;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: 9pt;
   line-height: 1.2;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .report-table th,
 .report-table td {
@@ -117,9 +144,23 @@
   vertical-align: top;
 }
 .report-table th {
-  background: #eaf2fb;
-  color: #1e3a8a;
+  background: #e6f0fa;
+  color: #0f4c81;
   font-weight: 600;
+}
+.report-metadata-grid td {
+  border: 1px solid #cbd5e1;
+  padding: 4px 6px !important;
+}
+.report-metadata-grid td:nth-child(odd) {
+  background: #e6f0fa;
+  color: #0f4c81;
+  font-weight: 700;
+}
+.report-free-text {
+  margin: 3px 0 8px;
+  font-size: 9pt;
+  white-space: pre-wrap;
 }
 .ob-report-anatomy th,
 .ob-report-anatomy td {
@@ -149,10 +190,9 @@
   white-space: pre-wrap;
 }
 .report-images {
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 12px;
   width: 100%;
   margin: 8px 0;
@@ -161,7 +201,7 @@
 }
 .report-measurement-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 4mm;
   margin: 0 0 3mm;
@@ -169,6 +209,12 @@
   break-inside: avoid;
 }
 .report-measurement-row.pelvic-kidney-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.report-measurement-row.pelvic-adnexa-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.report-measurement-row.pelvic-ovary-row {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .report-measurement-column {
@@ -181,6 +227,9 @@
 }
 .report-measurement-card {
   min-width: 0;
+  padding: 2mm;
+  border: 0.25mm solid #cbd5e1;
+  background: #fff;
   page-break-inside: avoid;
   break-inside: avoid;
 }
@@ -207,17 +256,21 @@
 }
 .pelvic-report-grid {
   width: 100%;
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", Arial, sans-serif;
 }
 .pelvic-report-organ { min-width: 0; }
 .pelvic-report-organ-title {
   margin: 0 0 2mm;
-  padding-bottom: 1mm;
-  border-bottom: 0.25mm solid #0d9488;
-  color: #1e3a8a;
+  padding: 1.5mm 2mm;
+  border: 0;
+  background: #e6f0fa;
+  color: #0f4c81;
   font-size: 9.5pt;
   font-weight: 700;
+  letter-spacing: 0.02em;
   line-height: 1.2;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
   break-after: avoid;
   page-break-after: avoid;
 }
@@ -225,9 +278,10 @@
   width: 100%;
   margin: 0;
   table-layout: fixed;
-  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", Arial, sans-serif;
   font-size: 11px;
   line-height: 1.2;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .pelvic-report-table th,
 .pelvic-report-table td {
@@ -242,18 +296,18 @@
 }
 .report-image-item {
   display: flex;
-  flex: 1;
   flex-direction: column;
   align-items: center;
-  width: auto;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
   margin: 0;
   text-align: center;
 }
-.image-count-1 .report-image-item { flex: 0 1 400px; }
-.image-count-2 .report-image-item { max-width: 48%; }
-.image-count-3 .report-image-item { max-width: 32%; }
+.image-count-1 { grid-template-columns: minmax(0, 1fr); }
+.image-count-1 .report-image-item { max-width: 100%; }
+.image-count-2 .report-image-item,
+.image-count-3 .report-image-item { max-width: 100%; }
 .report-image-item img {
   display: block;
   width: auto;
@@ -291,16 +345,39 @@
   margin-top: 8px;
   font-size: 8.5pt;
 }
-.clinician-block .sig-line {
+.report-clinician-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2mm 5mm;
+  margin-bottom: 3mm;
+  font-size: 8.5pt;
+}
+.report-signature {
+  grid-column: 1 / -1;
+}
+.clinician-block .sig-line,
+.report-signature .sig-line {
   width: 180px;
   margin-top: 18px;
   border-top: 1px solid #1f2937;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
 }
 .disclaimer {
   margin-top: 7px;
   color: #6b7280;
   font-size: 7.5pt;
   font-style: italic;
+}
+.report-page,
+.report-page .report-table,
+.report-page .report-kv,
+.report-page .report-clinician-grid,
+.report-page .report-images,
+.pelvic-field input[type="number"],
+.abd-field input[type="number"],
+.ob-structured-card input[type="number"] {
+  font-variant-numeric: tabular-nums lining-nums;
 }
 .report-preview-warning {
   margin-bottom: 8px;
@@ -384,6 +461,11 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+  body.printing-report .report-measurement-row.pelvic-adnexa-row,
+  body.printing-report .report-measurement-row.pelvic-ovary-row {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
   body.printing-report .report-facility-signoff {
     display: none !important;
   }
@@ -412,13 +494,16 @@
     z-index: 0;
   }
   .report-measurement-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4mm;
     margin-bottom: 3mm;
     break-inside: auto;
     page-break-inside: auto;
   }
   .report-measurement-row.pelvic-kidney-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .report-measurement-row.pelvic-adnexa-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

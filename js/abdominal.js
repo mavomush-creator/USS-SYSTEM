@@ -8,9 +8,28 @@ function abdominalField(key, label, type, options, settings) {
     unit: settings.unit || "",
     linearUnit: LINEAR_MEASUREMENT_UNITS[settings.unit] ? settings.unit : "",
     when: settings.when || null,
+    volumeDimensions: settings.volumeDimensions || [],
     tooltip: settings.tooltip || "",
     placeholder: settings.placeholder || ""
   };
+}
+
+function abdominalVolumeField(key, label, dimensions, when) {
+  return abdominalField(key, label, "volume", [], {
+    volumeDimensions: dimensions,
+    when: when
+  });
+}
+
+function abdominalDimensionFields(prefix, when) {
+  return [
+    abdominalField(prefix + "Length", "Length", "number", [], { unit: "cm", when: when }),
+    abdominalField(prefix + "Ap", "AP diameter", "number", [], { unit: "cm", when: when }),
+    abdominalField(prefix + "Transverse", "Transverse diameter", "number", [], { unit: "cm", when: when }),
+    abdominalVolumeField(prefix + "Volume", "Calculated volume", [
+      prefix + "Length", prefix + "Ap", prefix + "Transverse"
+    ], when)
+  ];
 }
 
 function abdominalChoice(value, tooltip) {
@@ -59,6 +78,7 @@ function kidneyAbdominalFields(side) {
     abdominalField("length", "Length", "number", [], { unit: "cm", tooltip: "Adult renal length is commonly approximately 9–12 cm, with variation according to body size and examination technique." }),
     abdominalField("width", "Width", "number", [], { unit: "cm" }),
     abdominalField("apDiameter", "Anteroposterior diameter (optional)", "number", [], { unit: "cm" }),
+    abdominalVolumeField("renalVolume", "Calculated renal volume", ["length", "apDiameter", "width"]),
     abdominalField("lengthAssessment", "Length interpretation (optional override)", "select", abdominalChoices(["", "Within expected limits", "Below common reference", "Above common reference", "Not assessed"])),
     abdominalField("corticalThickness", "Cortical thickness", "number", [], { unit: "mm" }),
     abdominalField("corticalEchogenicity", "Cortical echogenicity", "select", abdominalChoices(["Normal", "Increased", "Reduced"])),
@@ -131,7 +151,7 @@ function createAbdominalSections() {
     "Mural thrombus": "Thrombus attached to the vessel wall."
   };
 
-  return [
+  var sections = [
     { title: "Liver", key: "liver", groups: [
       { title: "Liver size", fields: [
         abdominalField("liverSpan", "Liver span", "number", [], { unit: "cm", tooltip: "Craniocaudal measurement of the right hepatic lobe, usually obtained along the midclavicular line. Adult span is commonly around 13–15 cm; interpretation varies with body size and technique." }),
@@ -331,6 +351,17 @@ function createAbdominalSections() {
         abdominalTextWhen("other", "Other bladder observations", null, { type: "textarea" })
       ]}
     ]},
+    { title: "Prostate", key: "prostate", groups: [
+      { title: "Prostate assessment", fields: [
+        abdominalField("visualisation", "Prostate visualisation", "select", abdominalChoices(["Visualised", "Not visualised", "Poorly visualised"])),
+        abdominalField("appearance", "Appearance", "select", abdominalChoices(["Normal", "Abnormal", "Not assessed"])),
+        abdominalField("length", "Length", "number", [], { unit: "cm" }),
+        abdominalField("ap", "AP diameter", "number", [], { unit: "cm" }),
+        abdominalField("transverse", "Transverse diameter", "number", [], { unit: "cm" }),
+        abdominalVolumeField("volume", "Calculated prostate volume", ["length", "ap", "transverse"]),
+        abdominalTextWhen("other", "Additional prostate observations", null)
+      ]}
+    ]},
     { title: "Abdominal Aorta and IVC", key: "aortaIvc", groups: [
       { title: "Abdominal aorta", fields: [
         abdominalField("aortaVisualisation", "Aorta visualisation", "select", abdominalChoices(["Completely visualised", "Partially visualised", "Not adequately visualised"])),
@@ -357,6 +388,7 @@ function createAbdominalSections() {
           "Large-volume free fluid": "Large-volume free fluid within the peritoneal cavity."
         })),
         abdominalMultiWhen("distribution", "Distribution", abdominalChoices(["Perihepatic space", "Perisplenic space", "Right paracolic gutter", "Left paracolic gutter", "Pelvic cavity", "Interloop spaces", "Generalised distribution"]), ascites),
+        abdominalField("fluidDepth", "Maximum fluid pocket depth", "number", [], { unit: "cm", when: ascites }),
         abdominalField("fluidCharacteristics", "Fluid characteristics", "select", abdominalChoices(["Anechoic", "Low-level internal echoes", "Complex fluid", "Septated fluid"]), { when: ascites })
       ]},
       { title: "Additional peritoneal observations", fields: [
@@ -399,6 +431,32 @@ function createAbdominalSections() {
       ]}
     ]}
   ];
+  var dimensionMigrations = [
+    { section: "rightKidney", oldKey: "cystDimensions", prefix: "cyst" },
+    { section: "rightKidney", oldKey: "massDimensions", prefix: "mass" },
+    { section: "leftKidney", oldKey: "cystDimensions", prefix: "cyst" },
+    { section: "leftKidney", oldKey: "massDimensions", prefix: "mass" },
+    { section: "liver", oldKey: "lesionDimensions", prefix: "lesion" },
+    { section: "pancreas", oldKey: "lesionDimensions", prefix: "lesion" },
+    { section: "spleen", oldKey: "lesionDimensions", prefix: "lesion" },
+    { section: "bladder", oldKey: "massDimensions", prefix: "mass" },
+    { section: "gallbladder", oldKey: "massDimensions", prefix: "mass" },
+    { section: "peritoneum", oldKey: "observationDimensions", prefix: "observation" },
+    { section: "additional", oldKey: "herniaDimensions", prefix: "hernia" }
+  ];
+  dimensionMigrations.forEach(function (migration) {
+    var section = sections.filter(function (candidate) { return candidate.key === migration.section; })[0];
+    if (!section) return;
+    section.groups.forEach(function (group) {
+      for (var fieldIndex = 0; fieldIndex < group.fields.length; fieldIndex++) {
+        var oldField = group.fields[fieldIndex];
+        if (oldField.key !== migration.oldKey) continue;
+        group.fields.splice.apply(group.fields, [fieldIndex, 1].concat(abdominalDimensionFields(migration.prefix, oldField.when)));
+        fieldIndex += 3;
+      }
+    });
+  });
+  return sections;
 }
 
 var ABD_SECTIONS = createAbdominalSections();
@@ -428,6 +486,31 @@ function abdominalFieldIsVisible(data, field) {
   return abdominalValueMatches(data, field.when);
 }
 
+function abdominalCalculatedVolume(data, field) {
+  var dimensions = field.volumeDimensions.map(function (key) {
+    var value = data[key];
+    if (value == null || String(value).trim() === "") return null;
+    return linearFromMillimetres(value, getMeasurementUnit());
+  });
+  if (!hasCompleteThreeDimensions(dimensions[0], dimensions[1], dimensions[2])) return null;
+  return calculateEllipsoidVolume(dimensions[0], dimensions[1], dimensions[2], getMeasurementUnit(), 0.523);
+}
+
+function updateAbdominalCalculatedVolumes() {
+  ABD_SECTIONS.forEach(function (section) {
+    var data = abdominalState[section.key] || {};
+    section.groups.forEach(function (group) {
+      group.fields.forEach(function (field) {
+        if (field.type !== "volume") return;
+        var output = document.getElementById(abdominalInputId(section.key, field.key));
+        if (!output) return;
+        var volume = abdominalFieldIsVisible(data, field) ? abdominalCalculatedVolume(data, field) : null;
+        output.textContent = volume == null ? "-" : formatCalculatedVolume(volume, getMeasurementUnit());
+      });
+    });
+  });
+}
+
 function abdominalRenderTooltip(text) {
   if (!text) return "";
   return '<button type="button" class="abd-tooltip" aria-label="More information" aria-expanded="false">' +
@@ -445,7 +528,11 @@ function renderAbdominalField(section, field) {
   var displayTooltip = field.tooltip && field.linearUnit ?
     convertLinearText(field.tooltip, field.linearUnit, getMeasurementUnit(), false) : field.tooltip;
   html += '<label for="' + id + '">' + escapeHtml(displayLabel) + abdominalRenderTooltip(displayTooltip) + '</label>';
-  if (field.type === "select") {
+  if (field.type === "volume") {
+    var volume = abdominalCalculatedVolume(data, field);
+    html += '<output id="' + id + '" class="abd-calculated-volume">' +
+      (volume == null ? "-" : escapeHtml(formatCalculatedVolume(volume, getMeasurementUnit()))) + '</output>';
+  } else if (field.type === "select") {
     html += '<select id="' + id + '" data-abd="' + section.key + '.' + field.key + '"><option value="">-- Select --</option>';
     field.options.forEach(function (option) {
       var optionValue = typeof option === "string" ? option : option.value;
@@ -475,6 +562,7 @@ function renderAbdominalField(section, field) {
       (field.placeholder ? ' placeholder="' + escapeHtml(field.placeholder) + '"' : "") + '>' + escapeHtml(textareaValue) + '</textarea>';
   } else {
     var numeric = field.type === "number";
+    var numericMeasurement = numeric && (field.linearUnit || field.unit);
     if (field.linearUnit && value != null && String(value).trim() !== "") {
       value = numeric ? formatLinearNumber(value, getMeasurementUnit()) :
         displayCanonicalLinearText(value, getMeasurementUnit());
@@ -482,7 +570,9 @@ function renderAbdominalField(section, field) {
       value = abdominalDisplayText(value || "");
     }
     html += '<input id="' + id + '" type="' + (numeric ? "number" : "text") + '" data-abd="' + section.key + '.' + field.key + '"' +
-      (numeric ? ' min="0" step="any"' : "") + (field.linearUnit ? ' data-linear-unit="' + getMeasurementUnit() + '"' : "") +
+      (numeric ? ' min="0" step="any"' : "") +
+      (numericMeasurement ? ' inputmode="decimal" data-numeric-only="true"' : "") +
+      (field.linearUnit ? ' data-linear-unit="' + getMeasurementUnit() + '"' : "") +
       ' data-rendered-value="' + escapeHtml(value == null ? "" : value) + '"' +
       (field.placeholder ? ' placeholder="' + escapeHtml(field.placeholder) + '"' : "") +
       ' value="' + escapeHtml(value == null ? "" : value) + '" />';
@@ -519,6 +609,7 @@ function renderAbdominalModule() {
   });
   html += '</select></div></div>';
   ABD_SECTIONS.forEach(function (section) {
+    if (section.key === "prostate" && (val("patientSex") || "").toLowerCase() !== "male") return;
     html += '<section class="abd-organ-section"><h3 class="ob-structured-title">' + escapeHtml(section.title) + '</h3>';
     section.groups.forEach(function (group) {
       html += '<fieldset class="ob-structured-card abd-group"><legend>' + escapeHtml(group.title) + '</legend><div class="ob-structured-grid">';
@@ -528,6 +619,8 @@ function renderAbdominalModule() {
     html += '</section>';
   });
   container.innerHTML = html;
+  bindNumericMeasurementInputs(container);
+  bindNumericMeasurementInputs(container);
   var scopeSelect = document.getElementById("abdominalScope");
   if (scopeSelect) {
     scopeSelect.addEventListener("change", function () {
@@ -546,6 +639,7 @@ function renderAbdominalModule() {
     tooltip.classList.toggle("abd-tooltip-open", !expanded);
   };
   refreshAbdominalConditionalFields(container);
+  updateAbdominalCalculatedVolumes();
 }
 
 function handleAbdominalInput(event) {
@@ -586,6 +680,7 @@ function handleAbdominalInput(event) {
   }
   if (target.hasAttribute("data-rendered-value")) target.setAttribute("data-rendered-value", target.value);
   refreshAbdominalConditionalFields(document.getElementById("examModuleContainer"));
+  updateAbdominalCalculatedVolumes();
   if (typeof updatePreview === "function") updatePreview();
 }
 
@@ -632,8 +727,22 @@ function abdominalNumber(value) {
   return isFinite(number) && number >= 0 ? number : null;
 }
 
+function abdominalLegacyDimensionValues(value, defaultUnit) {
+  var text = String(value == null ? "" : value);
+  var numbers = text.match(/(?:\d+(?:\.\d*)?|\.\d+)/g) || [];
+  var sourceUnit = /\b(?:in|inch|inches)\b/i.test(text) ? "in" :
+    (/\bcm\b/i.test(text) ? "cm" : (/\bmm\b/i.test(text) ? "mm" : defaultUnit));
+  return numbers.slice(0, 3).map(function (number) {
+    return canonicalLinearValue(number, sourceUnit);
+  });
+}
+
 function abdominalDisplayText(value) {
   return value == null ? "" : convertLinearText(String(value), "cm", getMeasurementUnit(), false);
+}
+
+function abdominalReportLabel(value) {
+  return abdominalDisplayText(value).replace(/\s*\(if assessed\)/ig, "").trim();
 }
 
 function abdominalInterpretation(sectionKey, data) {
@@ -680,7 +789,11 @@ function abdominalAortaInterpretation(data) {
     "Measured diameters are below the commonly used " + threshold + " adult screening threshold";
 }
 
-function abdominalReportValue(field, value, precision) {
+function abdominalReportValue(field, value, precision, data) {
+  if (field.type === "volume") {
+    var volume = abdominalCalculatedVolume(data || {}, field);
+    return volume == null ? "" : formatCalculatedVolume(volume, getMeasurementUnit());
+  }
   if (field.linearUnit) {
     if (value == null || String(value).trim() === "") return "";
     return field.type === "number" ? formatLinearValue(value, getMeasurementUnit(), precision) :
@@ -722,6 +835,7 @@ function getAbdominalReportSections() {
     });
   }
   ABD_SECTIONS.forEach(function (section) {
+    if (section.key === "prostate" && (val("patientSex") || "").toLowerCase() !== "male") return;
     var data = abdominalState[section.key] || {};
     var rows = [];
     section.groups.forEach(function (group) {
@@ -729,9 +843,9 @@ function getAbdominalReportSections() {
       group.fields.forEach(function (field) {
         if (!abdominalFieldIsVisible(data, field)) return;
         var dimensionField = /(?:length|width|height|ap diameter|anteroposterior diameter|transverse diameter|dimensions?)/i.test(field.label);
-        var value = abdominalReportValue(field, data[field.key], dimensionField ? 2 : undefined);
+        var value = abdominalReportValue(field, data[field.key], dimensionField ? 2 : undefined, data);
         if (value) groupRows.push([
-          abdominalDisplayText(field.label) + (field.linearUnit ? " (" + LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation + ")" : ""),
+          abdominalReportLabel(field.label) + (field.linearUnit ? " (" + LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation + ")" : ""),
           value
         ]);
       });
@@ -809,7 +923,7 @@ function setAbdominalData(data) {
   if (!data) return;
   abdominalState = Object.assign(createEmptyAbdominalState(), JSON.parse(JSON.stringify(data)));
   if (typeof data.scope === "string") abdominalState.scope = data.scope;
-  ["liver", "gallbladder", "biliaryTree", "pancreas", "spleen", "rightKidney", "leftKidney", "bladder", "aortaIvc", "peritoneum", "additional"].forEach(function (key) {
+  ["liver", "gallbladder", "biliaryTree", "pancreas", "spleen", "rightKidney", "leftKidney", "bladder", "prostate", "aortaIvc", "peritoneum", "additional"].forEach(function (key) {
     abdominalState[key] = abdominalState[key] || {};
   });
 
@@ -897,5 +1011,31 @@ function setAbdominalData(data) {
       });
     });
   }
+  var dimensionMigrations = [
+    { section: "rightKidney", oldKey: "cystDimensions", prefix: "cyst" },
+    { section: "rightKidney", oldKey: "massDimensions", prefix: "mass" },
+    { section: "leftKidney", oldKey: "cystDimensions", prefix: "cyst" },
+    { section: "leftKidney", oldKey: "massDimensions", prefix: "mass" },
+    { section: "liver", oldKey: "lesionDimensions", prefix: "lesion" },
+    { section: "pancreas", oldKey: "lesionDimensions", prefix: "lesion" },
+    { section: "spleen", oldKey: "lesionDimensions", prefix: "lesion" },
+    { section: "bladder", oldKey: "massDimensions", prefix: "mass" },
+    { section: "gallbladder", oldKey: "massDimensions", prefix: "mass" },
+    { section: "peritoneum", oldKey: "observationDimensions", prefix: "observation" },
+    { section: "additional", oldKey: "herniaDimensions", prefix: "hernia" }
+  ];
+  dimensionMigrations.forEach(function (migration) {
+    var sectionData = abdominalState[migration.section];
+    var oldValue = sectionData && sectionData[migration.oldKey];
+    if (oldValue == null || String(oldValue).trim() === "") return;
+    var parsed = abdominalLegacyDimensionValues(oldValue, "cm");
+    var targetKeys = [migration.prefix + "Length", migration.prefix + "Ap", migration.prefix + "Transverse"];
+    var targetValues = [parsed[0], parsed[2], parsed[1]];
+    targetKeys.forEach(function (key, index) {
+      if (sectionData[key] == null || String(sectionData[key]).trim() === "") {
+        sectionData[key] = targetValues[index] || "";
+      }
+    });
+  });
   abdominalState.linearMeasurementsCanonical = true;
 }

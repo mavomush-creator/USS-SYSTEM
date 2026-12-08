@@ -219,10 +219,10 @@ function buildReportHtml() {
       </div>
     </header>
     <div class="report-document-title">ULTRASOUND SCAN REPORT</div>
-    <div class="report-subtitle">SONOGRAPHIC EXAMINATION</div>
+    <div class="report-subtitle">SONOGRAPHIC EXAMINATION &amp; ANATOMICAL ASSESSMENT</div>
 
-    <div style="font-size:0.85rem; font-weight:bold; color:#1e3a8a; border-bottom:1px solid #0d9488; padding-bottom:2px; margin:10px 0 6px 0;">PATIENT & EXAMINATION DETAILS</div>
-    <table style="width:100%; border-collapse:collapse; font-size:0.85rem; margin-bottom:10px;">
+    <div class="report-section-heading">PATIENT &amp; EXAMINATION DETAILS</div>
+    <table class="report-table report-metadata-grid">
       <tr>
         <td style="font-weight:bold; color:#1e3a8a; width:22%; padding:2px 0;">Patient name</td><td style="width:28%; padding:2px 0;">${name}</td>
         <td style="font-weight:bold; color:#1e3a8a; width:22%; padding:2px 0;">Age</td><td style="width:28%; padding:2px 0;">${age}</td>
@@ -248,12 +248,12 @@ function buildReportHtml() {
     </table>
 
     ${findings.trim() ? `
-      <div style="font-size:0.85rem; font-weight:bold; color:#1e3a8a; border-bottom:1px solid #0d9488; padding-bottom:2px; margin:10px 0 6px 0;">ULTRASOUND FINDINGS</div>
-      <div style="font-size:0.85rem; white-space:pre-wrap; margin-bottom:10px;">${escapeHtml(findings)}</div>
+      <div class="report-section-heading">ULTRASOUND FINDINGS</div>
+      <div class="report-free-text">${escapeHtml(findings)}</div>
     ` : ''}
 
     ${imgs.length > 0 ? `
-      <div style="font-size:0.85rem; font-weight:bold; color:#1e3a8a; border-bottom:1px solid #0d9488; padding-bottom:2px; margin:10px 0 6px 0;">ULTRASOUND IMAGES</div>
+      <div class="report-section-heading">ULTRASOUND IMAGES</div>
       <div class="report-images ultrasound-images-grid image-count-${imgs.length}">
         ${imgs.map(function(img, i) {
           var imageSize = ["small", "medium", "large"].indexOf(img.size) >= 0 ? img.size : "medium";
@@ -270,17 +270,19 @@ function buildReportHtml() {
     ${buildPreviewMeasurementsHtml(examType)}
 
     <section class="report-ending-block">
-    <div style="font-size:0.85rem; font-weight:bold; color:#1e3a8a; border-bottom:1px solid #0d9488; padding-bottom:2px; margin:10px 0 6px 0;">CONCLUSION</div>
-    <div style="font-size:0.85rem; white-space:pre-wrap; margin-bottom:10px;">${conclusion || 'N/A'}</div>
+    <div class="report-section-heading">CONCLUSION</div>
+    <div class="report-free-text">${escapeHtml(conclusion || 'N/A')}</div>
 
-    <div style="font-size:0.85rem; font-weight:bold; color:#1e3a8a; border-bottom:1px solid #0d9488; padding-bottom:2px; margin:10px 0 6px 0;">REPORTED BY</div>
-    <div style="font-size:0.85rem; margin-bottom:10px;">
-      <div><strong>Name:</strong> ${clinicianName || ''}</div>
-      <div><strong>Date & time:</strong> ${reportDT || ''}</div>
-      ${signature ? `<div><strong>Signature:</strong> ${signature}</div>` : ''}
+    <div class="report-section-heading">REPORTED BY</div>
+    <div class="report-clinician-grid">
+      <div><strong>Name:</strong> ${escapeHtml(clinicianName || '')}</div>
+      <div><strong>Date &amp; time:</strong> ${escapeHtml(reportDT || '')}</div>
+      <div class="report-signature"><strong>Signature:</strong> ${signature ? escapeHtml(signature) : ''}
+        <div class="sig-line" aria-hidden="true"></div>
+      </div>
     </div>
 
-    <div style="font-size:0.75rem; color:#6b7280; font-style:italic; margin-top:12px; border-top:1px solid #e5e7eb; padding-top:4px;">
+    <div class="disclaimer">
       Disclaimer: This report is based on the sonographic findings obtained during the examination. All measurements and interpretations should be considered in conjunction with clinical presentation.
     </div>
 
@@ -335,7 +337,7 @@ function buildPreviewMeasurementsHtml(examType) {
     if (et === "obstetric" && typeof getObstetricData === "function") {
       var d = getObstetricData();
       if (!d) return '';
-      var obstetricHtml = '<div style="font-size:0.85rem;font-weight:bold;color:#1e3a8a;border-bottom:1px solid #0d9488;padding-bottom:2px;margin:10px 0 6px;">RELEVANT STRUCTURED EXAMINATION MEASUREMENTS</div>';
+      var obstetricHtml = '<div class="report-section-title">OBSTETRIC ULTRASOUND — ANATOMICAL ASSESSMENT</div>';
       obstetricHtml += '<div>Number of gestations / fetuses: ' + d.fetusCount + '</div>';
       var relevantMeasurementDefs = (d.measurementDefs || []).filter(function (measurement) {
         return d.fetuses.slice(0, d.fetusCount).some(function (fetus) {
@@ -521,24 +523,44 @@ function buildPreviewMeasurementsHtml(examType) {
       if (!pelvicSections.length) return "";
       var html = '<div class="report-section-title pelvic-report-title">PELVIC ULTRASOUND — ANATOMICAL ASSESSMENT</div><div class="pelvic-report-grid">';
       var pelvicSingleDimensionSections = ["Uterus", "Right Ovary", "Left Ovary", "Prostate Gland",
-        "Right Kidney", "Left Kidney", "Testes",
+        "Right Adnexa", "Left Adnexa", "Right Kidney", "Left Kidney", "Testes",
         "Right Adnexal Region", "Left Adnexal Region", "Urinary Bladder", "Pelvic Cavity",
         "Additional Pelvic Observations"];
-      var pelvicColumns = [[], [], []];
+      var pelvicColumns = [[], []];
       var pelvicKidneys = [];
+      var pelvicOvaries = [];
+      var pelvicAdnexa = [];
       pelvicSections.forEach(function (section) {
         if (section.title === "Right Kidney" || section.title === "Left Kidney") {
           pelvicKidneys.push(section);
           return;
         }
+        if (section.title === "Right Ovary" || section.title === "Left Ovary") {
+          pelvicOvaries.push(section);
+          return;
+        }
+        if (section.title === "Right Adnexa" || section.title === "Left Adnexa") {
+          pelvicAdnexa.push(section);
+          return;
+        }
         var columnIndex = 0;
-        if (section.title === "Endometrium" || section.title === "Urinary Bladder Assessment" || section.title === "Prostate Gland") {
+        if (section.title === "Endometrium" || section.title === "Urinary Bladder Assessment" ||
+            section.title === "Prostate Gland" || section.title === "Pouch of Douglas") {
           columnIndex = 1;
-        } else if (section.title === "Cervix" || section.title === "Pouch of Douglas" || section.title === "Seminal Vesicles & Space") {
-          columnIndex = 2;
         }
         pelvicColumns[columnIndex].push(section);
       });
+      function appendPairedSections(sections, rowClass) {
+        if (!sections.length) return;
+        html += '<div class="report-measurement-row ' + rowClass + '">';
+        sections.forEach(function (section) {
+          html += '<div class="report-measurement-column">' +
+            renderPelvicReportSection(section, pelvicSingleDimensionSections) + '</div>';
+        });
+        html += '</div>';
+      }
+      appendPairedSections(pelvicOvaries, "pelvic-ovary-row");
+      appendPairedSections(pelvicAdnexa, "pelvic-adnexa-row");
       html += '<div class="report-measurement-row">';
       pelvicColumns.forEach(function (columnSections) {
         html += '<div class="report-measurement-column">';
@@ -548,20 +570,13 @@ function buildPreviewMeasurementsHtml(examType) {
         html += '</div>';
       });
       html += '</div>';
-      if (pelvicKidneys.length) {
-        html += '<div class="report-measurement-row pelvic-kidney-row">';
-        pelvicKidneys.forEach(function (section) {
-          html += '<div class="report-measurement-column">' +
-            renderPelvicReportSection(section, pelvicSingleDimensionSections) + '</div>';
-        });
-        html += '</div>';
-      }
+      appendPairedSections(pelvicKidneys, "pelvic-kidney-row");
       return html;
     } else if (et === "abdominal" && typeof getAbdominalData === "function") {
       var abdominalSections = getAbdominalReportSections();
       if (!abdominalSections.length) return '';
-      var html = '<div class="report-section-title">RELEVANT STRUCTURED EXAMINATION MEASUREMENTS</div><div class="report-measurement-row">';
-      var abdominalColumns = [[], [], []];
+      var html = '<div class="report-section-title">ABDOMINAL ULTRASOUND — ANATOMICAL ASSESSMENT</div><div class="report-measurement-row">';
+      var abdominalColumns = [[], []];
       abdominalSections.forEach(function (section, sectionIndex) {
         var sectionHtml = '<section class="report-measurement-card"><div class="report-section-title">' + escapeHtml(section.title) + '</div>';
         section.groups.forEach(function (group) {
@@ -594,7 +609,7 @@ function buildPreviewMeasurementsHtml(examType) {
 function renderPelvicReportSection(section, singleDimensionSections) {
   var reportRows = formatReportDimensionRows(section.rows, {
     allowSingleDimension: singleDimensionSections.indexOf(section.title) >= 0,
-    widthAsAp: section.title === "Right Ovary" || section.title === "Left Ovary",
+    widthAsAp: /^(Right|Left) (Ovary|Adnexa)$/.test(section.title),
     textOrder: section.title === "Uterus" || section.title === "Prostate Gland" ? "lengthWidthAp" : "",
     requireCompleteDimensionsForVolumes: true
   });

@@ -108,7 +108,8 @@ function setObstetricStructuredValue(path, value) {
 }
 
 function isObstetricLinearPath(path) {
-  return path === "cervix.length" || /\.lowerEdgeDistance$/.test(path);
+  return path === "cervix.length" || /\.lowerEdgeDistance$/.test(path) ||
+    /^(?:amniotic(?:Sacs\.\d+)?)\.(?:afi|sdvp)$/.test(path);
 }
 
 function obstetricStructuredDisplayValue(path, value) {
@@ -132,9 +133,12 @@ function obstetricStructuredField(path, label, options, value, selectOptions) {
     var type = selectOptions && selectOptions.type ? selectOptions.type : "text";
     var extra = selectOptions && selectOptions.extra ? selectOptions.extra : "";
     var renderedValue = value == null ? "" : String(value);
-    var renderedAttribute = isObstetricLinearPath(path) ?
+    var linearMeasurement = isObstetricLinearPath(path);
+    var renderedAttribute = linearMeasurement ?
       ' data-rendered-value="' + escapeHtml(renderedValue) + '"' : "";
-    html += '<input type="' + type + '" data-obstructured="' + escapeHtml(path) + '" value="' + escapeHtml(renderedValue) + '"' + renderedAttribute + extra + ' />';
+    html += '<input type="' + type + '" data-obstructured="' + escapeHtml(path) + '" value="' + escapeHtml(renderedValue) + '"' +
+      renderedAttribute + (linearMeasurement ? ' inputmode="decimal" data-numeric-only="true" data-linear-unit="' + getMeasurementUnit() + '"' : "") +
+      extra + ' />';
   }
   html += '</div>';
   return html;
@@ -447,7 +451,7 @@ function getObstetricStructuredReportData(data) {
 
 function getObstetricFluidVolumeInterpretation(value) {
   if (value == null || String(value).trim() === "") return "";
-  var amount = Number(value);
+  var amount = linearFromMillimetres(value, "cm");
   if (!isFinite(amount)) return "";
   if (amount < 2) return "Severe oligohydramnios";
   if (amount < 5) return "Moderate oligohydramnios";
@@ -459,7 +463,7 @@ function getObstetricFluidVolumeInterpretation(value) {
 
 function getObstetricSdvpInterpretation(value) {
   if (value == null || String(value).trim() === "") return "";
-  var amount = Number(value);
+  var amount = linearFromMillimetres(value, "cm");
   if (!isFinite(amount)) return "";
   if (amount < 2) return "Oligohydramnios";
   if (amount <= 8) return "Normal";
@@ -590,7 +594,7 @@ function renderObstetricModule() {
       var displayedUnit = m.unit === "mm" ? LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation : m.unit;
       var renderedAttribute = m.unit === "mm" ? ' data-rendered-value="' + escapeHtml(v) + '"' : "";
       html += '<tr><td style="padding:4px;">' + m.label + '</td>';
-      html += '<td style="padding:4px;text-align:center;"><input type="number" min="0" step="any" data-obmeas="' + fetusIndex + ':' + m.key + '"' +
+      html += '<td style="padding:4px;text-align:center;"><input type="number" min="0" step="any" inputmode="decimal" data-numeric-only="true" data-obmeas="' + fetusIndex + ':' + m.key + '"' +
         (m.unit === "mm" ? ' data-linear-unit="' + getMeasurementUnit() + '"' : "") + renderedAttribute + ' value="' + escapeHtml(v) + '" style="width:90px;padding:4px;border:1px solid #d1d5db;border-radius:4px;" />';
       if (m.key === "EFW") html += ' <span>(+/- 15%)</span>';
       html += '</td><td style="padding:4px;text-align:center;">' + displayedUnit + '</td></tr>';
@@ -651,6 +655,7 @@ function renderObstetricModule() {
     html += '</div>';
   }
   container.innerHTML = html;
+  bindNumericMeasurementInputs(container);
   updateObstetricConditionalFields();
 
   document.getElementById("obTrimester").addEventListener("change", function () {
@@ -908,7 +913,8 @@ function getObstetricData() {
     fetuses: JSON.parse(JSON.stringify(obstetricState.fetuses.slice(0, obstetricState.fetusCount))),
     fields: Object.assign({}, obstetricState.fields),
     structured: JSON.parse(JSON.stringify(ensureObstetricStructuredFindings())),
-    measurementDefs: OB_MEAS[obstetricState.trimester]
+    measurementDefs: OB_MEAS[obstetricState.trimester],
+    linearMeasurementsCanonical: true
   };
 }
 
@@ -1049,6 +1055,20 @@ function setObstetricData(d) {
       }
       delete legacyFinding.placentaLoc;
     }
+  }
+  if (!d.linearMeasurementsCanonical) {
+    [structured.amniotic].concat(structured.amnioticSacs || []).forEach(function (fluid) {
+      ["afi", "sdvp"].forEach(function (key) {
+        var value = fluid && fluid[key];
+        if (value == null || String(value).trim() === "") return;
+        var text = String(value);
+        var amountMatch = text.match(/(?:\d+(?:\.\d*)?|\.\d+)/);
+        if (!amountMatch) return;
+        var sourceUnit = /\b(?:in|inch|inches)\b/i.test(text) ? "in" :
+          (/\bmm\b/i.test(text) ? "mm" : "cm");
+        fluid[key] = canonicalLinearValue(amountMatch[0], sourceUnit);
+      });
+    });
   }
 }
 
@@ -1346,11 +1366,13 @@ function renderObstetricStructuredFields() {
     var amniotic = obstetricState.fetusCount > 1 ? structured.amnioticSacs[sacIndex] : structured.amniotic;
     var amnioticTitle = obstetricState.fetusCount > 1 ? "Amniotic fluid " + (sacIndex + 1) : "Amniotic fluid";
     html += '<h3 class="ob-structured-title">' + amnioticTitle + '</h3><section class="ob-structured-card"><div class="ob-structured-grid">';
-    html += field(amnioticPath + ".afi", "Amniotic fluid index (AFI, cm)", null, amniotic.afi, { type: "number", extra: ' min="0" step="any"' });
+    html += field(amnioticPath + ".afi", "Amniotic fluid index (AFI, " + LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation + ")", null,
+      obstetricStructuredDisplayValue(amnioticPath + ".afi", amniotic.afi), { type: "number", extra: ' min="0" step="any"' });
     html += '<div class="form-field"><label>AFI interpretation</label><output id="obFluidVolumeInterpretation' + sacIndex + '">' +
       escapeHtml(getObstetricFluidVolumeInterpretation(amniotic.afi)) + '</output></div>';
     html += field(amnioticPath + ".afiSeverity", "AFI severity / additional interpretation", null, amniotic.afiSeverity);
-    html += field(amnioticPath + ".sdvp", "Single deepest vertical pocket (SDVP, cm)", null, amniotic.sdvp, { type: "number", extra: ' min="0" step="any"' });
+    html += field(amnioticPath + ".sdvp", "Single deepest vertical pocket (SDVP, " + LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation + ")", null,
+      obstetricStructuredDisplayValue(amnioticPath + ".sdvp", amniotic.sdvp), { type: "number", extra: ' min="0" step="any"' });
     html += '<div class="form-field"><label>SDVP interpretation</label><output id="obSdvpInterpretation' + sacIndex + '">' +
       escapeHtml(getObstetricSdvpInterpretation(amniotic.sdvp)) + '</output></div>';
     html += '<div class="form-field ob-structured-field"><label>Additional amniotic fluid observations</label><textarea data-obstructured="' + amnioticPath + '.other" rows="2">' +
@@ -1405,7 +1427,7 @@ function getObstetricCervicalLengthReferenceText() {
 
 function getObstetricFluidVolumeInterpretation(value) {
   if (value == null || String(value).trim() === "") return "";
-  var amount = Number(value);
+  var amount = linearFromMillimetres(value, "cm");
   if (!isFinite(amount) || amount < 0) return "";
   if (amount < 5) return "Oligohydramnios";
   if (amount <= 24) return "Normal";
@@ -1414,7 +1436,7 @@ function getObstetricFluidVolumeInterpretation(value) {
 
 function getObstetricSdvpInterpretation(value) {
   if (value == null || String(value).trim() === "") return "";
-  var amount = Number(value);
+  var amount = linearFromMillimetres(value, "cm");
   if (!isFinite(amount) || amount < 0) return "";
   if (amount < 2) return "Oligohydramnios";
   if (amount <= 8) return "Normal";
@@ -1585,13 +1607,13 @@ function getObstetricStructuredReportData(data) {
     if (data.fetusCount > 1) report.amniotic.push([fluidLabel, ""]);
     var afiInterpretation = getObstetricFluidVolumeInterpretation(amniotic.afi);
     if (afiInterpretation) {
-      report.amniotic.push([fluidPrefix + "AFI", amniotic.afi + " cm (" + afiInterpretation +
+      report.amniotic.push([fluidPrefix + "AFI", formatLinearValue(amniotic.afi, getMeasurementUnit()) + " (" + afiInterpretation +
         (amniotic.afiSeverity ? "; " + amniotic.afiSeverity : "") + ")"]);
     } else if (amniotic.afiSeverity) {
       report.amniotic.push([fluidPrefix + "AFI severity / additional interpretation", amniotic.afiSeverity]);
     }
     var sdvpInterpretation = getObstetricSdvpInterpretation(amniotic.sdvp);
-    if (sdvpInterpretation) report.amniotic.push([fluidPrefix + "SDVP", amniotic.sdvp + " cm (" + sdvpInterpretation + ")"]);
+    if (sdvpInterpretation) report.amniotic.push([fluidPrefix + "SDVP", formatLinearValue(amniotic.sdvp, getMeasurementUnit()) + " (" + sdvpInterpretation + ")"]);
     if (amniotic.other) report.amniotic.push([fluidPrefix + "Additional observations", amniotic.other]);
   }
   if (structured.additional && String(structured.additional).trim()) {

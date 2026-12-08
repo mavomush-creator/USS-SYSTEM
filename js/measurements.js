@@ -137,31 +137,79 @@ function formatThreeDimensionsFromText(value) {
 }
 
 function calculateEllipsoidVolume(length, width, ap, sourceUnit, factor) {
-  var unit = LINEAR_MEASUREMENT_UNITS[sourceUnit] ? sourceUnit : getMeasurementUnit();
   var dims = [length, width, ap];
-  var canonical = [];
+  var parsed = [];
   for (var i = 0; i < dims.length; i++) {
-    var amount = Number(String(dims[i] == null ? "" : dims[i]).replace(",", "."));
+    var text = String(dims[i] == null ? "" : dims[i]).trim();
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return null;
+    var amount = Number(text);
     if (!isFinite(amount) || amount <= 0) return null;
-    canonical.push(linearToMillimetres(amount, unit));
+    parsed.push(amount);
   }
-  var volumeCm3 = (canonical[0] * canonical[1] * canonical[2] / 1000) *
-    (factor == null ? 0.523 : factor);
-  return isFinite(volumeCm3) && volumeCm3 > 0 ? volumeCm3 : null;
+  var volume = parsed[0] * parsed[1] * parsed[2] * (factor == null ? 0.523 : factor);
+  return isFinite(volume) && volume > 0 ? volume : null;
 }
 
-function formatCalculatedVolume(volumeCm3) {
-  if (!isFinite(volumeCm3) || volumeCm3 <= 0) return "";
-  return volumeCm3.toFixed(2).replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1") + " cm³";
+function formatCalculatedVolume(volume, unit) {
+  if (!isFinite(volume) || volume <= 0) return "";
+  var selected = LINEAR_MEASUREMENT_UNITS[unit] ? unit : getMeasurementUnit();
+  return volume.toFixed(2).replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1") +
+    " " + selected + "³";
 }
 
 function hasCompleteThreeDimensions(length, ap, transverse) {
   var values = [length, ap, transverse];
   for (var i = 0; i < values.length; i++) {
-    var amount = Number(String(values[i] == null ? "" : values[i]).replace(/[^\d.+-]/g, ""));
+    var text = String(values[i] == null ? "" : values[i]).trim();
+    if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return false;
+    var amount = Number(text);
     if (!isFinite(amount) || amount <= 0) return false;
   }
   return true;
+}
+
+function normalizeDecimalMeasurementInput(value) {
+  var source = String(value == null ? "" : value);
+  if (/[eE+-]/.test(source)) return "";
+  var text = source.replace(/[^0-9.]/g, "");
+  var decimal = text.indexOf(".");
+  if (decimal >= 0) {
+    text = text.slice(0, decimal + 1) + text.slice(decimal + 1).replace(/\./g, "");
+  }
+  return text;
+}
+
+function bindNumericMeasurementInputs(container) {
+  if (!container || container.hasAttribute("data-numeric-sanitizer-bound")) return;
+  container.setAttribute("data-numeric-sanitizer-bound", "true");
+  function getMeasurementInput(target) {
+    return target && target.closest ? target.closest("input[data-numeric-only]") : null;
+  }
+  container.addEventListener("keydown", function (event) {
+    var input = getMeasurementInput(event.target);
+    if (!input || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "e" || event.key === "E" || event.key === "+" || event.key === "-") {
+      event.preventDefault();
+    } else if (event.key === "." && input.value.indexOf(".") >= 0) {
+      event.preventDefault();
+    }
+  }, true);
+  container.addEventListener("paste", function (event) {
+    var input = getMeasurementInput(event.target);
+    if (!input || !event.clipboardData) return;
+    event.preventDefault();
+    input.value = normalizeDecimalMeasurementInput(event.clipboardData.getData("text"));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }, true);
+  container.addEventListener("input", function (event) {
+    var input = getMeasurementInput(event.target);
+    if (!input) return;
+    var sanitized = normalizeDecimalMeasurementInput(input.value);
+    if (sanitized !== input.value) {
+      input.value = sanitized;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }, true);
 }
 
 function formatReportDimensionRows(rows, options) {
@@ -197,7 +245,7 @@ function formatReportDimensionRows(rows, options) {
     var match = String(value == null ? "" : value).trim().match(/^([+]?(?:\d+(?:\.\d*)?|\.\d+))\s*(mm|cm|in)?$/i);
     if (!match) return null;
     var amount = Number(match[1]);
-    if (!isFinite(amount) || amount < 0) return null;
+    if (!isFinite(amount) || amount <= 0) return null;
     var sourceUnit = (match[2] || labelUnit || unit).toLowerCase();
     return linearFromMillimetres(linearToMillimetres(amount, sourceUnit), unit);
   }
@@ -240,7 +288,9 @@ function formatReportDimensionRows(rows, options) {
 
   groups.forEach(function (group) {
     var dimensions = group.dimensions;
-    var distinctCount = Object.keys(dimensions).length;
+    var distinctCount = Object.keys(dimensions).filter(function (key) {
+      return dimensions[key] && dimensions[key].value != null;
+    }).length;
     var isNamedLesion = /\b(?:lesion|cyst|mass|fibroid|collection|calculus|stone|polyp|nodule)\b/i.test(group.prefix);
     if (distinctCount < 2 && !options.allowSingleDimension && !isNamedLesion) return;
     var length = dimensions.length;
