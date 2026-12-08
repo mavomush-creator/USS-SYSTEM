@@ -42,10 +42,11 @@ No Node.js, no backend, no internet needed (libraries are stored locally).
 ## Features
 
 - Three examination modules: Obstetric (trimester-specific), Pelvic, Abdominal.
-- The abdominal module provides structured organ-by-organ assessments, conditional fields, measurement interpretations, and report-ready findings.
+- The abdominal module provides structured organ-by-organ assessments, conditional fields, renal and measured lesion volumes, and male prostate measurements including prostate volume and post-void residual urine.
 - All three examination PDFs place structured findings in compact side-by-side columns where appropriate, stacking sections vertically within columns; pelvic right and left kidney tables appear side by side, while wide obstetric anatomy and multiple-fetus tables remain full-width for readability.
-- The pelvic module has independent female and male templates, repeatable lesion records, dimension-based volume calculations, and sex-specific saved findings; completed pelvic findings are shared consistently by the live preview and PDF, with bladder assessment below Endometrium and Pouch of Douglas below Cervix.
-- Pelvic linear measurements are stored in millimetres. Uterine, ovarian, prostate, lesion, adnexal, and bladder dimension-based volumes use the ellipsoid coefficient 0.52; bladder volumes remain in mL, prostate volume in mL, and uterine/ovarian volumes in cm³.
+- The pelvic module has independent female and male templates, repeatable ovarian and adnexal lesion records, side-specific adnexal assessment, endometrial dimensions, numeric bladder-mass and pelvic-collection dimensions, and dimension-based volumes; right and left adnexal and kidney tables render side by side.
+- Linear measurements are stored canonically in millimetres and displayed in the selected unit. Ellipsoid volumes require three positive dimensions, use the 0.523 coefficient, and are labelled in the corresponding cubic unit (mm³, cm³, or in³); urine volumes remain in mL.
+- Numeric measurement inputs accept non-negative decimals and sanitize pasted values; counts, scores, and descriptive fields retain their existing handling.
 - Selecting an examination immediately switches the active module and report preview.
 - Obstetric findings include fetal-weight and gestational-age margins, structured second/third-trimester anatomy, per-fetus presentation/lie/position, configurable shared or separate placentas, sac counts and per-sac amniotic-fluid assessments, cervix, and BPP in the live preview and generated PDF.
 - Patient & examination details, clinical information.
@@ -58,7 +59,7 @@ No Node.js, no backend, no internet needed (libraries are stored locally).
 - Generated PDF filenames include the patient name, examination type, and examination date; obstetric reports also include the trimester.
 - Draft save/open/edit/delete, JSON export/import, and automatic local restoration of the current unfinished examination.
 - Settings for facility info and logo.
-- A persistent global linear measurement preference (mm, cm, or inches) shared by obstetric, abdominal, and pelvic examination fields, previews, and PDFs. Linear values are stored canonically in millimetres; clinically fixed units such as g, mL, AFI/SDVP cm, bpm, and Doppler indices are not converted.
+- A persistent global linear measurement preference (mm, cm, or inches) shared by obstetric, abdominal, and pelvic examination fields, previews, and PDFs. Linear values, including AFI, SDVP, and cervical measurements, are stored canonically in millimetres; fixed units such as g, mL, bpm, and Doppler indices are not converted.
 - New examination fields that represent linear dimensions should use the shared helpers in `js/measurements.js` to store millimetres (`canonicalLinearValue` / `canonicalizeLinearText`) and format the selected unit (`formatLinearValue` / `displayCanonicalLinearText`).
 
 ## Data handling

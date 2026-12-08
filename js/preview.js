@@ -522,13 +522,18 @@ function buildPreviewMeasurementsHtml(examType) {
       var html = '<div class="report-section-title pelvic-report-title">PELVIC ULTRASOUND — ANATOMICAL ASSESSMENT</div><div class="pelvic-report-grid">';
       var pelvicSingleDimensionSections = ["Uterus", "Right Ovary", "Left Ovary", "Prostate Gland",
         "Right Kidney", "Left Kidney", "Testes",
-        "Right Adnexal Region", "Left Adnexal Region", "Urinary Bladder", "Pelvic Cavity",
+        "Right Adnexa", "Left Adnexa", "Right Adnexal Region", "Left Adnexal Region", "Urinary Bladder", "Pelvic Cavity",
         "Additional Pelvic Observations"];
       var pelvicColumns = [[], [], []];
       var pelvicKidneys = [];
+      var pelvicAdnexa = [];
       pelvicSections.forEach(function (section) {
         if (section.title === "Right Kidney" || section.title === "Left Kidney") {
           pelvicKidneys.push(section);
+          return;
+        }
+        if (section.title === "Right Adnexa" || section.title === "Left Adnexa") {
+          pelvicAdnexa.push(section);
           return;
         }
         var columnIndex = 0;
@@ -548,6 +553,14 @@ function buildPreviewMeasurementsHtml(examType) {
         html += '</div>';
       });
       html += '</div>';
+      if (pelvicAdnexa.length) {
+        html += '<div class="report-measurement-row pelvic-adnexa-row">';
+        pelvicAdnexa.forEach(function (section) {
+          html += '<div class="report-measurement-column">' +
+            renderPelvicReportSection(section, pelvicSingleDimensionSections) + '</div>';
+        });
+        html += '</div>';
+      }
       if (pelvicKidneys.length) {
         html += '<div class="report-measurement-row pelvic-kidney-row">';
         pelvicKidneys.forEach(function (section) {

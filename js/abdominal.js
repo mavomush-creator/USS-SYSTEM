@@ -9,7 +9,8 @@ function abdominalField(key, label, type, options, settings) {
     linearUnit: LINEAR_MEASUREMENT_UNITS[settings.unit] ? settings.unit : "",
     when: settings.when || null,
     tooltip: settings.tooltip || "",
-    placeholder: settings.placeholder || ""
+    placeholder: settings.placeholder || "",
+    dimensionGroup: settings.dimensionGroup || null
   };
 }
 
@@ -31,6 +32,21 @@ function abdominalTextWhen(key, label, when, settings) {
   settings = settings || {};
   settings.when = when;
   return abdominalField(key, label, settings.type || "text", [], settings);
+}
+
+function abdominalDimensionFields(key, label, when, volumeLabel) {
+  var group = { key: key, volumeLabel: volumeLabel || "Calculated volume" };
+  return [
+    abdominalField(key + "Length", label + " — Length", "number", [], {
+      unit: "cm", when: when, dimensionGroup: Object.assign({ axis: "length" }, group)
+    }),
+    abdominalField(key + "Ap", label + " — AP diameter", "number", [], {
+      unit: "cm", when: when, dimensionGroup: Object.assign({ axis: "ap" }, group)
+    }),
+    abdominalField(key + "Transverse", label + " — Transverse diameter", "number", [], {
+      unit: "cm", when: when, dimensionGroup: Object.assign({ axis: "transverse" }, group)
+    })
+  ];
 }
 
 function abdominalMultiWhen(key, label, choices, when, settings) {
@@ -93,12 +109,12 @@ function kidneyAbdominalFields(side) {
     }),
     abdominalField("cystNumber", "Number of cysts", "number", [], { unit: "", when: abdominalWhen("observations", ["Renal cyst", "Complex renal cyst"], true) }),
     abdominalTextWhen("cystLocation", "Cyst location", abdominalWhen("observations", ["Renal cyst", "Complex renal cyst"], true)),
-    abdominalField("cystDimensions", "Maximum cyst dimensions", "text", [], { unit: "cm", when: abdominalWhen("observations", ["Renal cyst", "Complex renal cyst"], true) }),
+    ...abdominalDimensionFields("cystDimensions", "Cyst dimensions", abdominalWhen("observations", ["Renal cyst", "Complex renal cyst"], true), "Calculated cyst volume"),
     abdominalField("cystAppearance", "Cyst appearance", "select", abdominalChoices(["Simple", "Complex"]), {
       when: abdominalWhen("observations", ["Renal cyst", "Complex renal cyst"], true)
     }),
     abdominalTextWhen("massLocation", "Mass location", abdominalWhen("observations", "Renal mass")),
-    abdominalTextWhen("massDimensions", "Mass dimensions", abdominalWhen("observations", "Renal mass"), { unit: "cm" }),
+    ...abdominalDimensionFields("massDimensions", "Mass dimensions", abdominalWhen("observations", "Renal mass"), "Calculated renal mass volume"),
     abdominalTextWhen("massEchogenicity", "Mass echogenicity", abdominalWhen("observations", "Renal mass")),
     abdominalField("massAppearance", "Solid or cystic appearance", "select", abdominalChoices(["Solid", "Cystic", "Mixed", "Indeterminate"]), {
       when: abdominalWhen("observations", "Renal mass")
@@ -169,7 +185,7 @@ function createAbdominalSections() {
         })),
         abdominalField("lesionNumber", "Number of lesions", "number", [], { when: hepaticLesion }),
         abdominalTextWhen("lesionLocation", "Location / lobe", hepaticLesion),
-        abdominalTextWhen("lesionDimensions", "Maximum dimensions", hepaticLesion, { unit: "cm" }),
+        ...abdominalDimensionFields("lesionDimensions", "Hepatic lesion dimensions", hepaticLesion, "Calculated lesion volume"),
         abdominalField("lesionEchogenicity", "Echogenicity / appearance", "select", abdominalChoices(["Anechoic", "Hypoechoic", "Hyperechoic", "Isoechoic", "Mixed echogenicity", "Complex"]), {
           when: hepaticLesion
         }),
@@ -271,7 +287,7 @@ function createAbdominalSections() {
         ], { "Pancreatic calcifications": "Echogenic calcific focus within pancreatic tissue." })),
         abdominalField("ductDiameter", "Pancreatic duct diameter", "number", [], { unit: "mm", when: abdominalWhen("observations", "Pancreatic duct dilatation", true) }),
         abdominalTextWhen("lesionLocation", "Lesion / cyst location", pancreasLesion),
-        abdominalTextWhen("lesionDimensions", "Lesion / cyst dimensions", pancreasLesion, { unit: "cm" }),
+        ...abdominalDimensionFields("lesionDimensions", "Pancreatic lesion dimensions", pancreasLesion, "Calculated lesion volume"),
         abdominalTextWhen("lesionEchogenicity", "Lesion / cyst echogenicity", pancreasLesion),
         abdominalTextWhen("lesionDescription", "Additional lesion / cyst description", pancreasLesion),
         abdominalTextWhen("observationOther", "Specify other pancreatic observation", abdominalWhen("observations", "Others", true)),
@@ -294,7 +310,7 @@ function createAbdominalSections() {
         })),
         abdominalField("lesionNumber", "Number of lesions", "number", [], { when: spleenLesion }),
         abdominalTextWhen("lesionLocation", "Location", spleenLesion),
-        abdominalTextWhen("lesionDimensions", "Maximum dimensions", spleenLesion, { unit: "cm" }),
+        ...abdominalDimensionFields("lesionDimensions", "Splenic lesion dimensions", spleenLesion, "Calculated lesion volume"),
         abdominalTextWhen("lesionEchogenicity", "Echogenicity", spleenLesion),
         abdominalTextWhen("lesionDescription", "Additional description", spleenLesion),
         abdominalTextWhen("other", "Additional splenic observations", null, { type: "textarea" })
@@ -319,7 +335,7 @@ function createAbdominalSections() {
         abdominalField("calculusMobility", "Calculus mobility", "select", abdominalChoices(["Mobile", "Non-mobile", "Not assessed"]), { when: abdominalWhen("contents", "Calculus") }),
         abdominalField("calculusShadowing", "Acoustic shadowing", "select", abdominalChoices(["Present", "Absent", "Not assessed"]), { when: abdominalWhen("contents", "Calculus") }),
         abdominalTextWhen("massLocation", "Mass location", abdominalWhen("contents", "Mass-like lesion")),
-        abdominalTextWhen("massDimensions", "Mass dimensions", abdominalWhen("contents", "Mass-like lesion"), { unit: "cm" }),
+        ...abdominalDimensionFields("massDimensions", "Bladder mass dimensions", abdominalWhen("contents", "Mass-like lesion"), "Calculated mass volume"),
         abdominalField("massAttachment", "Attachment", "select", abdominalChoices(["Broad-based", "Pedunculated", "Uncertain"]), { when: abdominalWhen("contents", "Mass-like lesion") }),
         abdominalTextWhen("contentsOther", "Specify other contents", abdominalWhen("contents", "Others"))
       ]},
@@ -329,6 +345,19 @@ function createAbdominalSections() {
         abdominalTextWhen("diverticulum", "Bladder diverticulum", null),
         abdominalField("uretericJets", "Ureteric jets (if assessed)", "select", abdominalChoices(["Both visualised", "Right visualised", "Left visualised", "Not visualised", "Not assessed"])),
         abdominalTextWhen("other", "Other bladder observations", null, { type: "textarea" })
+      ]}
+    ]},
+    { title: "Prostate", key: "prostate", groups: [
+      { title: "Prostate assessment", fields: [
+        abdominalField("visualisation", "Prostate visualisation", "select", abdominalChoices(["Visualised", "Not visualised", "Poorly visualised"])),
+        abdominalField("appearance", "Prostate appearance", "select", abdominalChoices(["Normal", "Enlarged", "Heterogeneous", "Focal lesion", "Other"])),
+        abdominalTextWhen("other", "Additional prostate observations", abdominalWhen("appearance", ["Focal lesion", "Other"]))
+      ]},
+      { title: "Prostate measurements", fields: [
+        abdominalField("length", "Length", "number", [], { unit: "cm" }),
+        abdominalField("apDiameter", "AP diameter", "number", [], { unit: "cm" }),
+        abdominalField("transverse", "Transverse diameter", "number", [], { unit: "cm" }),
+        abdominalField("postVoidResidual", "Post-void residual urine volume", "number", [], { unit: "mL" })
       ]}
     ]},
     { title: "Abdominal Aorta and IVC", key: "aortaIvc", groups: [
@@ -370,7 +399,7 @@ function createAbdominalSections() {
           "Intra-abdominal abscess-like collection": "A focal collection with features that may be seen with an abscess; correlate clinically."
         })),
         abdominalTextWhen("observationLocation", "Location", extraPeritoneal),
-        abdominalTextWhen("observationDimensions", "Dimensions", extraPeritoneal, { unit: "cm" }),
+        ...abdominalDimensionFields("observationDimensions", "Collection dimensions", extraPeritoneal, "Calculated collection volume"),
         abdominalTextWhen("observationAppearance", "Appearance", extraPeritoneal),
         abdominalTextWhen("observationDescription", "Additional description", extraPeritoneal),
         abdominalTextWhen("observationOther", "Specify other peritoneal observation", abdominalWhen("observations", "Others", true))
@@ -393,7 +422,7 @@ function createAbdominalSections() {
         abdominalTextWhen("herniaLocation", "Hernia location", wallHernia),
         abdominalTextWhen("herniaContents", "Hernia contents", wallHernia),
         abdominalField("herniaReducibility", "Hernia reducibility", "select", abdominalChoices(["Reducible", "Non-reducible", "Not assessed"]), { when: wallHernia }),
-        abdominalTextWhen("herniaDimensions", "Defect dimensions", wallHernia, { unit: "cm" }),
+        ...abdominalDimensionFields("herniaDimensions", "Hernia defect dimensions", wallHernia, "Calculated defect volume"),
         abdominalTextWhen("wallDescription", "Additional abdominal wall observations", abdominalWhen("abdominalWall", ["Hernia", "Abdominal wall mass", "Fluid collection", "Others"], true)),
         abdominalTextWhen("other", "Other abdominal observations", null, { type: "textarea" })
       ]}
@@ -475,6 +504,7 @@ function renderAbdominalField(section, field) {
       (field.placeholder ? ' placeholder="' + escapeHtml(field.placeholder) + '"' : "") + '>' + escapeHtml(textareaValue) + '</textarea>';
   } else {
     var numeric = field.type === "number";
+    var numericMeasurement = numeric && (field.linearUnit || field.unit === "mL");
     if (field.linearUnit && value != null && String(value).trim() !== "") {
       value = numeric ? formatLinearNumber(value, getMeasurementUnit()) :
         displayCanonicalLinearText(value, getMeasurementUnit());
@@ -482,7 +512,9 @@ function renderAbdominalField(section, field) {
       value = abdominalDisplayText(value || "");
     }
     html += '<input id="' + id + '" type="' + (numeric ? "number" : "text") + '" data-abd="' + section.key + '.' + field.key + '"' +
-      (numeric ? ' min="0" step="any"' : "") + (field.linearUnit ? ' data-linear-unit="' + getMeasurementUnit() + '"' : "") +
+      (numeric ? ' min="0" step="any"' : "") +
+      (numericMeasurement ? ' inputmode="decimal" data-numeric-only="true"' : "") +
+      (field.linearUnit ? ' data-linear-unit="' + getMeasurementUnit() + '"' : "") +
       ' data-rendered-value="' + escapeHtml(value == null ? "" : value) + '"' +
       (field.placeholder ? ' placeholder="' + escapeHtml(field.placeholder) + '"' : "") +
       ' value="' + escapeHtml(value == null ? "" : value) + '" />';
@@ -519,15 +551,24 @@ function renderAbdominalModule() {
   });
   html += '</select></div></div>';
   ABD_SECTIONS.forEach(function (section) {
+    if (section.key === "prostate" && !abdominalIsMale()) return;
     html += '<section class="abd-organ-section"><h3 class="ob-structured-title">' + escapeHtml(section.title) + '</h3>';
     section.groups.forEach(function (group) {
       html += '<fieldset class="ob-structured-card abd-group"><legend>' + escapeHtml(group.title) + '</legend><div class="ob-structured-grid">';
       group.fields.forEach(function (field) { html += renderAbdominalField(section, field); });
+      if (section.key === "prostate" && group.title === "Prostate measurements") {
+        html += '<div class="form-field pelvic-calculated-value"><label>Calculated prostate volume</label><output id="abd-prostate-volume">-</output></div>';
+      }
+      if (section.key === "rightKidney" || section.key === "leftKidney") {
+        html += '<div class="form-field pelvic-calculated-value"><label>Calculated renal volume</label><output id="abd-' +
+          section.key + '-volume">-</output></div>';
+      }
       html += '</div></fieldset>';
     });
     html += '</section>';
   });
   container.innerHTML = html;
+  bindNumericMeasurementInputs(container);
   var scopeSelect = document.getElementById("abdominalScope");
   if (scopeSelect) {
     scopeSelect.addEventListener("change", function () {
@@ -546,6 +587,36 @@ function renderAbdominalModule() {
     tooltip.classList.toggle("abd-tooltip-open", !expanded);
   };
   refreshAbdominalConditionalFields(container);
+  updateAbdominalCalculatedVolumes();
+}
+
+function abdominalIsMale() {
+  return String(val("patientSex") || "").toLowerCase() === "male";
+}
+
+function abdominalCalculatedVolume(sectionKey, dimensionKeys) {
+  var data = abdominalState[sectionKey] || {};
+  var unit = getMeasurementUnit();
+  var dimensions = dimensionKeys.map(function (key) {
+    var value = data[key];
+    if (value == null || String(value).trim() === "") return "";
+    return String(linearFromMillimetres(value, unit));
+  });
+  return calculateEllipsoidVolume(dimensions[0], dimensions[1], dimensions[2], unit, 0.523);
+}
+
+function updateAbdominalCalculatedVolumes() {
+  var prostate = document.getElementById("abd-prostate-volume");
+  if (prostate) {
+    var prostateVolume = abdominalCalculatedVolume("prostate", ["length", "apDiameter", "transverse"]);
+    prostate.textContent = prostateVolume == null ? "-" : formatCalculatedVolume(prostateVolume);
+  }
+  ["rightKidney", "leftKidney"].forEach(function (key) {
+    var output = document.getElementById("abd-" + key + "-volume");
+    if (!output) return;
+    var volume = abdominalCalculatedVolume(key, ["length", "width", "apDiameter"]);
+    output.textContent = volume == null ? "-" : formatCalculatedVolume(volume);
+  });
 }
 
 function handleAbdominalInput(event) {
@@ -586,6 +657,7 @@ function handleAbdominalInput(event) {
   }
   if (target.hasAttribute("data-rendered-value")) target.setAttribute("data-rendered-value", target.value);
   refreshAbdominalConditionalFields(document.getElementById("examModuleContainer"));
+  updateAbdominalCalculatedVolumes();
   if (typeof updatePreview === "function") updatePreview();
 }
 
@@ -722,11 +794,14 @@ function getAbdominalReportSections() {
     });
   }
   ABD_SECTIONS.forEach(function (section) {
+    if (section.key === "prostate" && !abdominalIsMale()) return;
     var data = abdominalState[section.key] || {};
     var rows = [];
     section.groups.forEach(function (group) {
       var groupRows = [];
+      var dimensionGroups = {};
       group.fields.forEach(function (field) {
+        if (section.key === "bladder" && field.key === "postVoidResidual" && abdominalIsMale()) return;
         if (!abdominalFieldIsVisible(data, field)) return;
         var dimensionField = /(?:length|width|height|ap diameter|anteroposterior diameter|transverse diameter|dimensions?)/i.test(field.label);
         var value = abdominalReportValue(field, data[field.key], dimensionField ? 2 : undefined);
@@ -734,10 +809,54 @@ function getAbdominalReportSections() {
           abdominalDisplayText(field.label) + (field.linearUnit ? " (" + LINEAR_MEASUREMENT_UNITS[getMeasurementUnit()].abbreviation + ")" : ""),
           value
         ]);
+        if (field.dimensionGroup) {
+          if (!dimensionGroups[field.dimensionGroup.key]) {
+            dimensionGroups[field.dimensionGroup.key] = {
+              definition: field.dimensionGroup,
+              values: {}
+            };
+          }
+          dimensionGroups[field.dimensionGroup.key].values[field.dimensionGroup.axis] = data[field.key];
+        }
+      });
+      Object.keys(dimensionGroups).forEach(function (key) {
+        var dimensionGroup = dimensionGroups[key];
+        var values = dimensionGroup.values;
+        var volumeDimensions = ["length", "ap", "transverse"].map(function (axis) {
+          return values[axis] == null || String(values[axis]).trim() === "" ? "" :
+            String(linearFromMillimetres(values[axis], getMeasurementUnit()));
+        });
+        var volume = calculateEllipsoidVolume(
+          volumeDimensions[0], volumeDimensions[1], volumeDimensions[2], getMeasurementUnit(), 0.523
+        );
+        if (volume != null) groupRows.push([
+          dimensionGroup.definition.volumeLabel,
+          formatCalculatedVolume(volume)
+        ]);
       });
       if (group.key === "bladderVolume") return;
       if (groupRows.length) rows.push({ title: group.title, rows: groupRows });
     });
+
+    if (section.key === "prostate" && abdominalIsMale()) {
+      var prostateGroup = rows.filter(function (group) { return group.title === "Prostate measurements"; })[0];
+      if (!prostateGroup) { prostateGroup = { title: "Prostate measurements", rows: [] }; rows.push(prostateGroup); }
+      var prostateVolume = abdominalCalculatedVolume("prostate", ["length", "apDiameter", "transverse"]);
+      if (prostateVolume != null) prostateGroup.rows.push(["Calculated volume", formatCalculatedVolume(prostateVolume)]);
+      var residual = abdominalNumber(data.postVoidResidual);
+      if (residual == null) residual = abdominalNumber((abdominalState.bladder || {}).postVoidResidual);
+      if (residual != null && !prostateGroup.rows.some(function (row) {
+        return /^Post-void residual urine volume/i.test(row[0]);
+      })) {
+        prostateGroup.rows.push(["Post-void residual urine volume", residual + " mL"]);
+      }
+    }
+    if (section.key === "rightKidney" || section.key === "leftKidney") {
+      var kidneyGroup = rows.length ? rows[0] : { title: "Renal assessment", rows: [] };
+      if (!rows.length) rows.push(kidneyGroup);
+      var renalVolume = abdominalCalculatedVolume(section.key, ["length", "width", "apDiameter"]);
+      if (renalVolume != null) kidneyGroup.rows.push(["Calculated renal volume", formatCalculatedVolume(renalVolume)]);
+    }
 
     var interpretation = "";
     if (section.key === "liver") interpretation = data.sizeInterpretation || abdominalInterpretation(section.key, data);
@@ -769,6 +888,9 @@ function getAbdominalReportSections() {
     if (section.key === "bladder") {
       var pre = abdominalNumber(data.preVoidVolume);
       var post = abdominalNumber(data.postVoidResidual);
+      if (post == null && abdominalIsMale()) {
+        post = abdominalNumber((abdominalState.prostate || {}).postVoidResidual);
+      }
       if (pre != null && pre > 0 && post != null) {
         var bladderGroup = rows.filter(function (group) { return group.title === "Additional bladder observations"; })[0];
         if (!bladderGroup) { bladderGroup = { title: "Additional bladder observations", rows: [] }; rows.push(bladderGroup); }
@@ -809,7 +931,7 @@ function setAbdominalData(data) {
   if (!data) return;
   abdominalState = Object.assign(createEmptyAbdominalState(), JSON.parse(JSON.stringify(data)));
   if (typeof data.scope === "string") abdominalState.scope = data.scope;
-  ["liver", "gallbladder", "biliaryTree", "pancreas", "spleen", "rightKidney", "leftKidney", "bladder", "aortaIvc", "peritoneum", "additional"].forEach(function (key) {
+  ["liver", "gallbladder", "biliaryTree", "pancreas", "spleen", "rightKidney", "leftKidney", "bladder", "prostate", "aortaIvc", "peritoneum", "additional"].forEach(function (key) {
     abdominalState[key] = abdominalState[key] || {};
   });
 
@@ -880,6 +1002,7 @@ function setAbdominalData(data) {
     }
   });
   if (data.bladder && data.bladder.other && !abdominalState.bladder.other) abdominalState.bladder.other = data.bladder.other;
+  migrateLegacyAbdominalDimensions(data);
   if (!data.linearMeasurementsCanonical) {
     ABD_SECTIONS.forEach(function (section) {
       section.groups.forEach(function (group) {
@@ -898,4 +1021,35 @@ function setAbdominalData(data) {
     });
   }
   abdominalState.linearMeasurementsCanonical = true;
+}
+
+function migrateLegacyAbdominalDimensions(data) {
+  var legacyFields = [
+    ["rightKidney", "cystDimensions"], ["leftKidney", "cystDimensions"],
+    ["rightKidney", "massDimensions"], ["leftKidney", "massDimensions"],
+    ["liver", "lesionDimensions"], ["pancreas", "lesionDimensions"],
+    ["spleen", "lesionDimensions"], ["bladder", "massDimensions"],
+    ["peritoneum", "observationDimensions"], ["additional", "herniaDimensions"]
+  ];
+  legacyFields.forEach(function (item) {
+    var section = abdominalState[item[0]];
+    var legacyValue = section[item[1]];
+    if (legacyValue == null || String(legacyValue).trim() === "") return;
+    var canonicalText = canonicalizeLinearText(
+      legacyValue,
+      data.linearMeasurementsCanonical ? "mm" : getMeasurementUnit(),
+      !!data.linearMeasurementsCanonical
+    );
+    var values = canonicalText.match(/(?:\d+(?:\.\d*)?|\.\d+)/g) || [];
+    if (!values.length) return;
+    ["Length", "Ap", "Transverse"].forEach(function (axis, index) {
+      var key = item[1] + axis;
+      if (section[key] != null && String(section[key]).trim() !== "") return;
+      if (!values[index]) return;
+      var millimetres = canonicalLinearValue(values[index], "mm");
+      section[key] = data.linearMeasurementsCanonical ? millimetres :
+        String(linearFromMillimetres(millimetres, "cm"));
+    });
+    delete section[item[1]];
+  });
 }

@@ -118,6 +118,7 @@ function collectAllData() {
   return {
     patient: getPatientData(),
     examType: appState.examType,
+    measurementUnit: getMeasurementUnit(),
     obstetric: (typeof getObstetricData === "function") ? getObstetricData() : null,
     pelvic: (typeof getPelvicData === "function") ? getPelvicData() : null,
     abdominal: (typeof getAbdominalData === "function") ? getAbdominalData() : null,
@@ -133,6 +134,11 @@ function collectAllData() {
 
 function restoreAllData(data) {
   if (!data) return;
+  if (data.measurementUnit && LINEAR_MEASUREMENT_UNITS[data.measurementUnit]) {
+    appSettings.measurementUnit = data.measurementUnit;
+    var measurementUnitSelect = document.getElementById("settingsMeasurementUnit");
+    if (measurementUnitSelect) measurementUnitSelect.value = data.measurementUnit;
+  }
   if (data.patient) setPatientData(data.patient);
   var savedExamType = normalizeExamType(data.examType || (data.patient && data.patient.examType));
   if (savedExamType) selectExamType(savedExamType);
