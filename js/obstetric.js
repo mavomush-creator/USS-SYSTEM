@@ -464,7 +464,7 @@ function getObstetricFluidVolumeInterpretation(value) {
 function getObstetricSdvpInterpretation(value) {
   if (value == null || String(value).trim() === "") return "";
   var amount = linearFromMillimetres(value, "cm");
-  if (!isFinite(amount)) return "";
+  if (!isFinite(amount) || amount <= 0) return "";
   if (amount < 2) return "Oligohydramnios";
   if (amount <= 8) return "Normal";
   return "Polyhydramnios";
@@ -477,7 +477,7 @@ function getObstetricAverage(values) {
     var value = String(values[i] == null ? "" : values[i]).trim();
     if (!value) continue;
     var number = Number(value);
-    if (isFinite(number) && number >= 0) {
+    if (isFinite(number) && number > 0) {
       total += number;
       count++;
     }
@@ -529,7 +529,7 @@ function getObstetricAgeText(fetus) {
 function getObstetricMeasurementText(measurement, value) {
   if (value == null || String(value).trim() === "") return "-";
   var amount = Number(value);
-  if (!isFinite(amount) || amount < 0) return "-";
+  if (!isFinite(amount) || amount <= 0) return "-";
   var text = measurement.unit === "mm" ? formatLinearValue(amount, getMeasurementUnit()) :
     String(value) + " " + measurement.unit;
   return text + (measurement.key === "EFW" ? " (+/- 15%)" : "");
@@ -1412,7 +1412,7 @@ function getObstetricBppTotal(bpp) {
 function getObstetricCervicalLengthInterpretation(value) {
   if (value == null || String(value).trim() === "") return "";
   var length = Number(value);
-  if (!isFinite(length) || length < 0) return "";
+  if (!isFinite(length) || length <= 0) return "";
   if (length <= 20) return "Very short cervix";
   if (length < 25) return "Short cervix";
   return "Reassuring cervical length";
@@ -1428,7 +1428,7 @@ function getObstetricCervicalLengthReferenceText() {
 function getObstetricFluidVolumeInterpretation(value) {
   if (value == null || String(value).trim() === "") return "";
   var amount = linearFromMillimetres(value, "cm");
-  if (!isFinite(amount) || amount < 0) return "";
+  if (!isFinite(amount) || amount <= 0) return "";
   if (amount < 5) return "Oligohydramnios";
   if (amount <= 24) return "Normal";
   return "Polyhydramnios";
@@ -1437,7 +1437,7 @@ function getObstetricFluidVolumeInterpretation(value) {
 function getObstetricSdvpInterpretation(value) {
   if (value == null || String(value).trim() === "") return "";
   var amount = linearFromMillimetres(value, "cm");
-  if (!isFinite(amount) || amount < 0) return "";
+  if (!isFinite(amount) || amount <= 0) return "";
   if (amount < 2) return "Oligohydramnios";
   if (amount <= 8) return "Normal";
   return "Polyhydramnios";
@@ -1552,7 +1552,7 @@ function getObstetricStructuredReportData(data) {
     if (placenta.location) add("Location", placenta.location === "Other" && placenta.locationOther ?
       "Other: " + placenta.locationOther : placenta.location);
     if (placenta.lowerEdgeDistance != null && String(placenta.lowerEdgeDistance).trim() !== "" &&
-        isFinite(Number(placenta.lowerEdgeDistance)) && Number(placenta.lowerEdgeDistance) >= 0) {
+        isFinite(Number(placenta.lowerEdgeDistance)) && Number(placenta.lowerEdgeDistance) > 0) {
       add("Lower placental edge to internal cervical os", formatLinearValue(placenta.lowerEdgeDistance, getMeasurementUnit()));
     }
     add("Maturity", placenta.maturity);
@@ -1820,7 +1820,7 @@ function getObstetricStructuredFindings() {
     var measurements = [];
     (data.measurementDefs || []).forEach(function (measurement) {
       var value = fetus.measurements[measurement.key];
-      if (value != null && String(value).trim() !== "" && isFinite(Number(value)) && Number(value) >= 0) {
+      if (value != null && String(value).trim() !== "" && isFinite(Number(value)) && Number(value) > 0) {
         measurements.push(measurement.label + ": " + getObstetricMeasurementText(measurement, value));
       }
     });

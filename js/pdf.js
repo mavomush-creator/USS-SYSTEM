@@ -68,14 +68,17 @@ async function buildPdf() {
   var clone = report.cloneNode(true);
   copyReportComputedStyles(report, clone);
   clone.style.width = report.offsetWidth + "px";
+  clone.style.boxSizing = "border-box";
   clone.style.height = "auto";
-  clone.style.minHeight = "297mm";
+  clone.style.minHeight = "0";
   clone.style.margin = "0";
   clone.style.boxShadow = "none";
   clone.style.overflow = "visible";
   clone.style.transform = "none";
   clone.style.zoom = "1";
   clone.setAttribute("xmlns", "http://www.w3.org/1999/xhtml");
+  var watermarkContainer = clone.querySelector(".report-watermark-container");
+  if (watermarkContainer) watermarkContainer.style.minHeight = "0";
 
   var signoffs = clone.querySelectorAll(".report-facility-signoff");
   for (var signoffIndex = 0; signoffIndex < signoffs.length; signoffIndex++) {
@@ -247,18 +250,15 @@ function measureReportClone(report) {
     if (position > 1 && position < height - 1) breakPositions.push(position);
   }
 
-  var content = report.querySelector(".report-content-layer");
-  if (content) {
-    var contentChildren = Array.prototype.slice.call(content.children);
-    contentChildren.forEach(function (element, index) {
-      var text = element.textContent.replace(/\s+/g, " ").trim().toUpperCase();
-      if (text.indexOf("PATIENT & EXAMINATION DETAILS") >= 0 ||
-          text.indexOf("ULTRASOUND FINDINGS") >= 0) {
-        addBreak(contentChildren[index + 1], "bottom");
-      } else if (text.indexOf("ULTRASOUND IMAGES") >= 0) {
-        addBreak(report.querySelector(".report-images"), "bottom");
-      }
-    });
+  addBreak(report.querySelector(".report-metadata-grid"), "bottom");
+  var freeTextBlocks = report.querySelectorAll(".report-free-text");
+  for (var textIndex = 0; textIndex < freeTextBlocks.length; textIndex++) {
+    addBreak(freeTextBlocks[textIndex], "bottom");
+  }
+
+  var imageItems = report.querySelectorAll(".report-image-item");
+  for (var imageIndex = 0; imageIndex < imageItems.length; imageIndex++) {
+    addBreak(imageItems[imageIndex], "bottom");
   }
 
   var measurementRows = report.querySelectorAll(".report-measurement-row");
@@ -309,12 +309,6 @@ function compactReportClone(report) {
       cells[cellIndex].style.padding = "1.5px 4px";
       cells[cellIndex].style.lineHeight = "1.1";
     }
-  }
-
-  var images = report.querySelectorAll(".report-image-item img");
-  for (var imageIndex = 0; imageIndex < images.length; imageIndex++) {
-    var maxHeight = parseFloat(window.getComputedStyle(images[imageIndex]).maxHeight);
-    if (isFinite(maxHeight) && maxHeight > 0) images[imageIndex].style.maxHeight = (maxHeight * 0.75) + "px";
   }
 
   var inlineHeadings = report.querySelectorAll(".report-content-layer > div[style]");

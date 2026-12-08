@@ -897,7 +897,9 @@ function getPelvicReportSections() {
     if (fields) {
       for (var label in fields) {
         var value = fields[label];
-        if (value != null && String(value).trim()) rows.push([label, String(value)]);
+        var unmeasuredZero = /length|width|height|diameter|thickness|volume|dimension|size/i.test(label) &&
+          /^\s*0(?:\.0+)?\s*(?:(?:mm|cm|in|mL|ml|mm³|cm³|in³))?\s*$/i.test(String(value == null ? "" : value));
+        if (value != null && String(value).trim() && !unmeasuredZero) rows.push([label, String(value)]);
       }
     }
     if (rows.length) sections.push({ title: title, rows: rows });

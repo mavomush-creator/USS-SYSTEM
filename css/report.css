@@ -194,19 +194,17 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 12px;
+  clear: both;
   width: 100%;
-  margin: 8px 0;
-  break-inside: avoid;
-  page-break-inside: avoid;
+  margin: 8px 0 12px;
 }
 .report-measurement-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 4mm;
+  gap: 10px;
   margin: 0 0 3mm;
-  page-break-inside: avoid;
-  break-inside: avoid;
+  width: 100%;
 }
 .report-measurement-row.pelvic-kidney-row {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -222,11 +220,10 @@
   flex-direction: column;
   min-width: 0;
   gap: 3mm;
-  page-break-inside: avoid;
-  break-inside: avoid;
 }
 .report-measurement-card {
   min-width: 0;
+  width: 100%;
   padding: 2mm;
   border: 0.25mm solid #cbd5e1;
   background: #fff;
@@ -240,11 +237,16 @@
   margin-top: 2px;
   table-layout: fixed;
 }
+.report-measurement-card .report-table-two-column {
+  width: 100%;
+  table-layout: fixed;
+}
+.report-measurement-card .report-table-two-column th:first-child { width: 44%; }
+.report-measurement-card .report-table-two-column td:last-child { width: 56%; }
 .report-measurement-card .report-table th,
 .report-measurement-card .report-table td {
   overflow-wrap: anywhere;
 }
-.report-ending-block,
 .report-image-item,
 .report-table tr {
   page-break-inside: avoid;
@@ -289,10 +291,10 @@
   overflow-wrap: anywhere;
 }
 .pelvic-report-table th {
-  width: 48%;
+  width: 44%;
 }
 .pelvic-report-table td {
-  width: 52%;
+  width: 56%;
 }
 .report-image-item {
   display: flex;
@@ -318,9 +320,9 @@
   border: 1px solid #d1d5db;
   border-radius: 4px;
 }
-.img-size-small img { max-height: 120px; }
-.img-size-medium img { max-height: 180px; }
-.img-size-large img { max-height: 250px; }
+.img-size-small img { max-height: 140px; }
+.img-size-medium img { max-height: 200px; }
+.img-size-large img { max-height: 260px; }
 .report-image-item .img-caption {
   margin-top: 2px;
   color: #6b7280;
@@ -347,13 +349,13 @@
 }
 .report-clinician-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 2mm 5mm;
   margin-bottom: 3mm;
   font-size: 8.5pt;
 }
 .report-signature {
-  grid-column: 1 / -1;
+  min-width: 0;
 }
 .clinician-block .sig-line,
 .report-signature .sig-line {
@@ -452,20 +454,13 @@
     page-break-inside: auto;
   }
   body.printing-report .report-measurement-card,
-  body.printing-report .report-ending-block,
+  body.printing-report .report-image-item,
   body.printing-report .report-table tr {
     break-inside: avoid;
     page-break-inside: avoid;
   }
-  body.printing-report .report-measurement-row.pelvic-kidney-row {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-  body.printing-report .report-measurement-row.pelvic-adnexa-row,
-  body.printing-report .report-measurement-row.pelvic-ovary-row {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
+  body.printing-report .report-images { display: grid; width: 100%; margin-bottom: 12px; }
+  body.printing-report .report-image-item img { max-width: 100%; object-fit: contain; }
   body.printing-report .report-facility-signoff {
     display: none !important;
   }
@@ -495,7 +490,9 @@
   }
   .report-measurement-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4mm;
+    gap: 10px;
+    align-items: start;
+    width: 100%;
     margin-bottom: 3mm;
     break-inside: auto;
     page-break-inside: auto;

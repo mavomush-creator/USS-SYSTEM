@@ -782,7 +782,7 @@ function abdominalInterpretation(sectionKey, data) {
 }
 
 function abdominalAortaInterpretation(data) {
-  var diameters = [data.aortaProximal, data.aortaMid, data.aortaDistal].map(abdominalNumber).filter(function (value) { return value != null; });
+  var diameters = [data.aortaProximal, data.aortaMid, data.aortaDistal].map(abdominalNumber).filter(function (value) { return value != null && value > 0; });
   if (!diameters.length) return "";
   var threshold = formatLinearValue(30, getMeasurementUnit());
   return Math.max.apply(Math, diameters) >= 30 ? "Largest measured diameter meets the commonly used " + threshold + " adult screening threshold" :
@@ -796,6 +796,7 @@ function abdominalReportValue(field, value, precision, data) {
   }
   if (field.linearUnit) {
     if (value == null || String(value).trim() === "") return "";
+    if (/^\s*0(?:\.0+)?\s*(?:(?:mm|cm|in))?\s*$/i.test(String(value))) return "";
     return field.type === "number" ? formatLinearValue(value, getMeasurementUnit(), precision) :
       displayCanonicalLinearText(value, getMeasurementUnit(), precision);
   }
@@ -818,7 +819,7 @@ function abdominalReportValue(field, value, precision, data) {
   }
   if (field.type === "number") {
     var number = abdominalNumber(value);
-    if (number == null) return "";
+    if (number == null || number <= 0) return "";
     return String(value) + (field.unit ? " " + field.unit : "");
   }
   if (value == null || String(value).trim() === "") return "";
@@ -865,7 +866,7 @@ function getAbdominalReportSections() {
         section.key === "gallbladder" ? "wallThickness" :
           section.key === "biliaryTree" ? "cbdDiameter" :
             section.key === "spleen" ? "length" : "length";
-      if (abdominalNumber(data[measurementKey]) != null) {
+      if (abdominalNumber(data[measurementKey]) > 0) {
         var target = rows.length ? rows[0] : { title: "", rows: [] };
         if (!rows.length) rows.push(target);
         target.rows.push(["Measurement interpretation", interpretation]);
@@ -889,7 +890,7 @@ function getAbdominalReportSections() {
         bladderGroup.rows.push(["Post-void residual percentage", (post / pre * 100).toFixed(1) + "%"]);
       }
     }
-    if (rows.length) result.push({ title: section.title, groups: rows });
+    if (rows.length) result.push({ title: section.title, key: section.key, groups: rows });
   });
   return result;
 }
