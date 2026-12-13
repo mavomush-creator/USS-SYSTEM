@@ -24,26 +24,15 @@ var defaultLogoDataUrl = null;
 })();
 
 async function generateAndSavePdf() {
-  if (!window.jspdf || typeof window.jspdf.jsPDF !== "function") {
-    alert("PDF generation failed: The PDF library is not available. Refresh the application and try again.");
-    return;
-  }
-  var filename = buildFilename();
-  var fileHandle = null;
-  if (window.showSaveFilePicker) {
-    try {
-      fileHandle = await window.showSaveFilePicker({
-        suggestedName: filename,
-        types: [{ description: "PDF Document", accept: { "application/pdf": [".pdf"] } }]
-      });
-    } catch (pickerError) {
-      if (pickerError && pickerError.name === "AbortError") return;
-      console.warn("Save file picker unavailable, falling back to download:", pickerError);
-    }
-  }
   try {
-    var doc = await buildPdf();
-    await savePdf(doc, filename, fileHandle);
+    // Save PDF through the browser's native print-to-PDF pipeline. The report
+    // text, tables and headings stay real vector/selectable text; css/report.css
+    // (@media print) prints only the Live Report Preview with the same fonts,
+    // colors, page margins and uploaded images shown on screen.
+    if (typeof printReportPreview !== "function") {
+      throw new Error("The report print pipeline is unavailable. Refresh the application and try again.");
+    }
+    printReportPreview(buildFilename());
   } catch (error) {
     console.error(error);
     alert("PDF generation failed: " + (error && error.message ? error.message : error));
