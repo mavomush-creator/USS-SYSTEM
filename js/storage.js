@@ -9,6 +9,7 @@ var workingCopyDirty = false;
 var savedDrafts = [];
 
 function initStorage() {
+  initDraftBackupControls();
   if (!window.indexedDB) { console.warn("IndexedDB not supported."); return; }
   var req = indexedDB.open(DB_NAME, DB_VERSION);
   req.onupgradeneeded = function (e) {
@@ -312,4 +313,103 @@ function importJson(e) {
   };
   reader.readAsText(file);
   e.target.value = "";
+}
+
+function initDraftBackupControls() {
+  var backupBtn = document.getElementById("backupDraftsBtn");
+  var restoreBtn = document.getElementById("restoreDraftsBtn");
+  var restoreFile = document.getElementById("restoreDraftsFile");
+  if (backupBtn && !backupBtn._draftBackupInit) {
+    backupBtn._draftBackupInit = true;
+    backupBtn.addEventListener("click", exportDraftsBackup);
+  }
+  if (restoreBtn && restoreFile && !restoreBtn._draftBackupInit) {
+    restoreBtn._draftBackupInit = true;
+    restoreBtn.addEventListener("click", function () { restoreFile.click(); });
+    restoreFile.addEventListener("change", importDraftsBackup);
+  }
+}
+
+function draftBackupFilename() {
+  var stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  return "uss_drafts_backup_" + stamp + ".json";
+}
+
+async function exportDraftsBackup() {
+  if (!window.indexedDB) { alert("Draft backup requires browser storage support."); return; }
+  try {
+    var d = await openDb();
+    var drafts = await new Promise(function (resolve, reject) {
+      var tx = d.transaction(STORE_NAME, "readonly");
+      var req = tx.objectStore(STORE_NAME).getAll();
+      req.onsuccess = function () { resolve(req.result || []); };
+      req.onerror = function () { reject(req.error); };
+    });
+    if (!drafts.length) { alert("There are no saved drafts to back up."); return; }
+    var payload = {
+      format: "uss-drafts-backup",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      drafts: drafts
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = draftBackupFilename();
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch (e) {
+    console.error(e);
+    alert("Could not back up drafts: " + (e && e.message ? e.message : e));
+  }
+}
+
+function importDraftsBackup(event) {
+  var input = event.target;
+  var file = input.files && input.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = async function (ev) {
+    try {
+      var payload = JSON.parse(ev.target.result);
+      var drafts = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.drafts) ? payload.drafts : null);
+      if (!drafts) throw new Error("This file is not a valid drafts backup.");
+      var validDrafts = drafts.filter(function (draft) {
+        return draft && typeof draft === "object" && draft.data && typeof draft.data === "object";
+      });
+      if (!validDrafts.length) throw new Error("The backup does not contain any drafts.");
+      if (!confirm("Restore " + validDrafts.length + " draft(s)? Existing drafts will be kept.")) return;
+      var d = await openDb();
+      await new Promise(function (resolve, reject) {
+        var tx = d.transaction(STORE_NAME, "readwrite");
+        var store = tx.objectStore(STORE_NAME);
+        validDrafts.forEach(function (draft) {
+          store.add({
+            name: String(draft.name || "Restored draft"),
+            createdAt: draft.createdAt || new Date().toISOString(),
+            updatedAt: draft.updatedAt || draft.createdAt || new Date().toISOString(),
+            data: draft.data
+          });
+        });
+        tx.oncomplete = resolve;
+        tx.onerror = function () { reject(tx.error); };
+        tx.onabort = function () { reject(tx.error); };
+      });
+      renderDraftsList();
+      alert(validDrafts.length + " draft(s) restored.");
+    } catch (err) {
+      console.error(err);
+      alert("Could not restore drafts: " + (err && err.message ? err.message : err));
+    } finally {
+      input.value = "";
+    }
+  };
+  reader.onerror = function () {
+    alert("Could not read the backup file.");
+    input.value = "";
+  };
+  reader.readAsText(file);
 }

@@ -108,15 +108,20 @@ function handleImageFile(file, slotIndex) {
 function compressImageIfNeeded(dataUrl, cb) {
   var img = new Image();
   img.onload = function () {
-    var maxW = 1200;
-    if (img.width <= maxW) { cb(dataUrl); return; }
-    var scale = maxW / img.width;
+    var maxWidth = 1200;
+    var maxHeight = 1200;
+    var scale = Math.min(1, maxWidth / img.width, maxHeight / img.height);
+    if (scale >= 1 && dataUrl.length <= 450000) { cb(dataUrl); return; }
     var canvas = document.createElement("canvas");
-    canvas.width = Math.round(img.width * scale);
-    canvas.height = Math.round(img.height * scale);
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
     var ctx = canvas.getContext("2d");
+    if (!ctx) { cb(dataUrl); return; }
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    cb(canvas.toDataURL("image/jpeg", 0.85));
+    var compressed = canvas.toDataURL("image/jpeg", 0.82);
+    cb(compressed.length < dataUrl.length ? compressed : dataUrl);
   };
   img.onerror = function () { cb(dataUrl); };
   img.src = dataUrl;

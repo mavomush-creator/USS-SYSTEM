@@ -344,8 +344,8 @@ function createAbdominalSections() {
         abdominalTextWhen("contentsOther", "Specify other contents", abdominalWhen("contents", "Others"))
       ]},
       { title: "Additional bladder observations", fields: [
-        abdominalField("preVoidVolume", "Pre-void bladder volume", "number", [], { unit: "mL" }),
-        abdominalField("postVoidResidual", "Post-void residual volume", "number", [], { unit: "mL" }),
+        abdominalField("preVoidVolume", "Pre-void bladder volume", "number", [], { unit: "cm³" }),
+        abdominalField("postVoidResidual", "Post-void residual volume", "number", [], { unit: "cm³" }),
         abdominalTextWhen("diverticulum", "Bladder diverticulum", null),
         abdominalField("uretericJets", "Ureteric jets (if assessed)", "select", abdominalChoices(["Both visualised", "Right visualised", "Left visualised", "Not visualised", "Not assessed"])),
         abdominalTextWhen("other", "Other bladder observations", null, { type: "textarea" })

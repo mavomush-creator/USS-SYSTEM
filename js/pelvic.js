@@ -240,8 +240,8 @@ function pelvicFemaleBladderHtml() {
     '<div class="form-field pelvic-calculated-value"><label>Calculated volume</label><output id="pelvic_b_mass_vol_output">-</output></div>' +
     pelvicTextArea("pelvic_b_mass_description","Mass description","Describe wall attachment and appearance.",val("pelvic_b_mass_description")) +
     '</div>';
-  html += pelvicNumber("pelvic_b_prevoid","Pre-void volume","Urine volume before voiding.",val("pelvic_b_prevoid"),"mL");
-  html += pelvicNumber("pelvic_b_pvr","Post-void residual","Urine remaining after voiding.",val("pelvic_b_pvr"),"mL");
+  html += pelvicNumber("pelvic_b_prevoid","Pre-void volume","Urine volume before voiding.",val("pelvic_b_prevoid"),"cm³");
+  html += pelvicNumber("pelvic_b_pvr","Post-void residual","Urine remaining after voiding.",val("pelvic_b_pvr"),"cm³");
   html += pelvicTextArea("pelvic_b_other","Additional bladder observations","Describe abnormal bladder findings.",val("pelvic_b_other"));
   html += '</div></div>';
   return html;
@@ -393,8 +393,8 @@ function renderMalePelvicModule(container) {
     '<div class="form-field pelvic-calculated-value"><label>Calculated volume</label><output id="mpelvic_b_mass_vol_output">-</output></div>' +
     pelvicTextArea("mpelvic_b_mass_description","Mass description","Describe wall attachment and appearance.",val("mpelvic_b_mass_description")) +
     '</div>' +
-    pelvicNumber("mpelvic_b_prevoid","Pre-void volume","Urine volume before voiding.",val("mpelvic_b_prevoid"),"mL") +
-    pelvicNumber("mpelvic_b_pvr","Post-void residual","Urine remaining after voiding.",val("mpelvic_b_pvr"),"mL") +
+    pelvicNumber("mpelvic_b_prevoid","Pre-void volume","Urine volume before voiding.",val("mpelvic_b_prevoid"),"cm³") +
+    pelvicNumber("mpelvic_b_pvr","Post-void residual","Urine remaining after voiding.",val("mpelvic_b_pvr"),"cm³") +
     pelvicTextArea("mpelvic_b_other","Additional bladder observations","Describe abnormal findings.",val("mpelvic_b_other")) +
     '</div></div>';
 

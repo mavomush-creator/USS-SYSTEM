@@ -121,6 +121,12 @@
           <label for="draftsSearchInput">Search saved drafts</label>
           <input type="search" id="draftsSearchInput" placeholder="Search by draft name, patient, exam type, or date" autocomplete="off" />
         </div>
+        <div class="draft-backup-actions">
+          <button type="button" id="backupDraftsBtn" class="btn-secondary btn-sm">Back Up Drafts</button>
+          <button type="button" id="restoreDraftsBtn" class="btn-secondary btn-sm">Restore Drafts</button>
+          <input type="file" id="restoreDraftsFile" accept=".json,application/json" hidden />
+        </div>
+        <p class="hint">Backups include every saved draft and its images in a single JSON file.</p>
         <div id="draftsList" class="drafts-list"></div>
         <p class="hint" id="draftsEmptyHint">No saved drafts yet.</p>
         <p class="hint" id="draftsNoResultsHint" hidden>No drafts match your search.</p>
@@ -184,7 +190,7 @@
   <script src="js/abdominal.js?v=20261208c"></script>
   <script src="js/images.js?v=20261205s"></script>
   <script src="js/preview.js?v=20261208e"></script>
-  <script src="js/pdf.js?v=20261208d"></script>
+  <script src="js/pdf.js?v=20261213a"></script>
   <script src="js/storage.js?v=20261205s"></script>
   <script>
     getObAdditionalFields = function(tri) {

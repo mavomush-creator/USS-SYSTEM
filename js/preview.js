@@ -339,6 +339,44 @@ if (document.readyState === "loading") {
 }
 
 
+function reportHtmlWeight(html) {
+  var text = String(html || "");
+  var rows = (text.match(/<tr\b/gi) || []).length;
+  var textLines = (text.match(/class="report-text"/g) || []).length;
+  var images = (text.match(/<img\b/gi) || []).length;
+  return rows + textLines * 0.75 + images * 4 + 0.5;
+}
+
+function buildReportMeasurementRow(items, extraClass) {
+  var cards = (items || []).filter(function (item) {
+    return item && item.html;
+  }).map(function (item) {
+    var weight = Number(item.weight);
+    return {
+      html: item.html,
+      weight: isFinite(weight) && weight > 0 ? weight : reportHtmlWeight(item.html)
+    };
+  });
+  if (!cards.length) return "";
+
+  var classes = "report-measurement-row";
+  if (extraClass) classes += " " + extraClass;
+  if (cards.length === 1) classes += " report-measurement-row-single";
+
+  var columns = [{ html: "", weight: 0 }, { html: "", weight: 0 }];
+  cards.forEach(function (card) {
+    var target = columns[0].weight <= columns[1].weight ? columns[0] : columns[1];
+    target.html += card.html;
+    target.weight += card.weight;
+  });
+
+  var html = '<div class="' + classes + '">';
+  columns.forEach(function (column) {
+    if (column.html) html += '<div class="report-measurement-column">' + column.html + '</div>';
+  });
+  return html + '</div>';
+}
+
 function buildPreviewMeasurementsHtml(examType) {
   if (!examType) return '';
 
@@ -395,11 +433,12 @@ function buildPreviewMeasurementsHtml(examType) {
         return result + '</tbody></table></section>';
       }
 
-      obstetricHtml += '<div class="report-measurement-row"><div class="report-measurement-column">' +
-        renderObstetricCard("OBSTETRIC BIOMETRY & MEASUREMENTS", biometryRows) +
-        '</div><div class="report-measurement-column">' +
-        renderObstetricCard("OBSTETRIC DATING & FINDINGS", datingRows) +
-        '</div></div>';
+      var biometryCard = renderObstetricCard("OBSTETRIC BIOMETRY & MEASUREMENTS", biometryRows);
+      var datingCard = renderObstetricCard("OBSTETRIC DATING & FINDINGS", datingRows);
+      obstetricHtml += buildReportMeasurementRow([
+        { html: biometryCard },
+        { html: datingCard }
+      ]);
       obstetricHtml += buildObstetricStructuredPreviewHtml(d);
       function buildObstetricStructuredPreviewHtml(data) {
         var report = getObstetricStructuredReportData(data);
@@ -443,7 +482,7 @@ function buildPreviewMeasurementsHtml(examType) {
           });
           html += '</tbody></table>';
         }
-        var columns = ["", ""];
+        var pendingCards = [];
         function captureHtml(render) {
           var previousHtml = html;
           html = "";
@@ -456,19 +495,15 @@ function buildPreviewMeasurementsHtml(examType) {
         }
         function addToColumn(index, render) {
           var content = captureHtml(render);
-          if (content) columns[index] += '<section class="report-measurement-card">' + content + '</section>';
+          if (content) pendingCards.push({ html: '<section class="report-measurement-card">' + content + '</section>' });
         }
         function addWide(render) {
           html += captureHtml(render);
         }
         function appendColumns() {
-          if (!columns.some(function (column) { return column; })) return;
-          html += '<div class="report-measurement-row">';
-          columns.forEach(function (column) {
-            html += '<div class="report-measurement-column">' + column + '</div>';
-          });
-          html += '</div>';
-          columns = ["", ""];
+          if (!pendingCards.length) return;
+          html += buildReportMeasurementRow(pendingCards);
+          pendingCards = [];
         }
 
         if (report.anatomy.length) {
@@ -490,8 +525,8 @@ function buildPreviewMeasurementsHtml(examType) {
         var findingRows = getObstetricFindingRows(data).filter(function (row) {
           return !/gestational age|estimated date of delivery|\bLMP\b/i.test(row[0]);
         });
-        addToColumn(1, function () { addRows("CERVIX", report.cervix); });
         addToColumn(0, function () { addFindingRows(findingRows); });
+        addToColumn(1, function () { addRows("CERVIX", report.cervix); });
         appendColumns();
         if (multipleTables) {
           addWide(function () {
@@ -537,18 +572,18 @@ function buildPreviewMeasurementsHtml(examType) {
           return section.title === title && !usedPelvicSections[title];
         })[0] || null;
       }
-      function renderPelvicColumn(sections) {
-        return '<div class="report-measurement-column">' + sections.map(function (section) {
+      function collectPelvicCards(sections) {
+        return sections.map(function (section) {
           usedPelvicSections[section.title] = true;
-          return renderPelvicReportSection(section, pelvicSingleDimensionSections);
-        }).join("") + '</div>';
+          return { html: renderPelvicReportSection(section, pelvicSingleDimensionSections) };
+        });
       }
       function appendPelvicPair(left, right, rowClass) {
         var leftSections = (Array.isArray(left) ? left : [left]).map(getPelvicSection).filter(Boolean);
         var rightSections = (Array.isArray(right) ? right : [right]).map(getPelvicSection).filter(Boolean);
-        if (!leftSections.length && !rightSections.length) return;
-        html += '<div class="report-measurement-row ' + (rowClass || '') + '">' +
-          renderPelvicColumn(leftSections) + renderPelvicColumn(rightSections) + '</div>';
+        var cards = collectPelvicCards(leftSections).concat(collectPelvicCards(rightSections));
+        if (!cards.length) return;
+        html += buildReportMeasurementRow(cards, rowClass);
       }
 
       if (pelvicData.isMale) {
@@ -567,10 +602,11 @@ function buildPreviewMeasurementsHtml(examType) {
       var additionalPelvicSections = pelvicSections.filter(function (section) {
         return !usedPelvicSections[section.title] && section !== pouch;
       });
-      if (pouch || additionalPelvicSections.length) {
-        html += '<div class="report-measurement-row">' +
-          renderPelvicColumn(pouch ? [pouch] : []) +
-          renderPelvicColumn(additionalPelvicSections) + '</div>';
+      var leftoverPelvicSections = [];
+      if (pouch) leftoverPelvicSections.push(pouch);
+      leftoverPelvicSections = leftoverPelvicSections.concat(additionalPelvicSections);
+      if (leftoverPelvicSections.length) {
+        html += buildReportMeasurementRow(collectPelvicCards(leftoverPelvicSections));
       }
       html += '</div>';
       return html;
@@ -611,16 +647,17 @@ function buildPreviewMeasurementsHtml(examType) {
       function appendAbdominalPair(leftKeys, rightKeys, rightTitle) {
         var leftSections = leftKeys.map(function (key) { return abdominalByKey[key]; }).filter(Boolean);
         var rightSections = rightKeys.map(function (key) { return abdominalByKey[key]; }).filter(Boolean);
-        if (!leftSections.length && !rightSections.length) return;
-        html += '<div class="report-measurement-row"><div class="report-measurement-column">' +
-          renderAbdominalCard(leftSections) + '</div><div class="report-measurement-column">' +
-          renderAbdominalCard(rightSections, rightTitle) + '</div></div>';
+        var cards = [
+          { html: renderAbdominalCard(leftSections) },
+          { html: renderAbdominalCard(rightSections, rightTitle) }
+        ];
+        var row = buildReportMeasurementRow(cards);
+        if (row) html += row;
       }
 
       var scope = abdominalByKey["Examination Scope"];
       if (scope) {
-        html += '<div class="report-measurement-row"><div class="report-measurement-column">' +
-          renderAbdominalCard([scope]) + '</div><div class="report-measurement-column"></div></div>';
+        html += buildReportMeasurementRow([{ html: renderAbdominalCard([scope]) }]);
       }
       appendAbdominalPair(["liver"], ["gallbladder", "biliaryTree"], "Gallbladder & Biliary Tree");
       appendAbdominalPair(["spleen"], ["pancreas"]);
@@ -632,9 +669,9 @@ function buildPreviewMeasurementsHtml(examType) {
         return !usedAbdominalSections[section.key || section.title];
       });
       if (otherAbdominalSections.length) {
-        html += '<div class="report-measurement-row"><div class="report-measurement-column">' +
-          renderAbdominalCard(otherAbdominalSections.slice(0, 1)) + '</div><div class="report-measurement-column">' +
-          renderAbdominalCard(otherAbdominalSections.slice(1)) + '</div></div>';
+        html += buildReportMeasurementRow(otherAbdominalSections.map(function (section) {
+          return { html: renderAbdominalCard([section]) };
+        }));
       }
       return html;
     }

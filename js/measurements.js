@@ -136,6 +136,13 @@ function formatThreeDimensionsFromText(value) {
   return formatThreeDimensions(parts[0], parts[1], parts[2], sourceUnit);
 }
 
+function calculatedVolumeCentimetres(value, unit) {
+  var selected = LINEAR_MEASUREMENT_UNITS[unit] ? unit : getMeasurementUnit();
+  if (selected === "cm") return value;
+  if (selected === "in") return value * 2.54;
+  return value / 10;
+}
+
 function calculateEllipsoidVolume(length, width, ap, sourceUnit, factor) {
   var dims = [length, width, ap];
   var parsed = [];
@@ -144,7 +151,7 @@ function calculateEllipsoidVolume(length, width, ap, sourceUnit, factor) {
     if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return null;
     var amount = Number(text);
     if (!isFinite(amount) || amount <= 0) return null;
-    parsed.push(amount);
+    parsed.push(calculatedVolumeCentimetres(amount, sourceUnit));
   }
   var volume = parsed[0] * parsed[1] * parsed[2] * (factor == null ? 0.523 : factor);
   return isFinite(volume) && volume > 0 ? volume : null;
@@ -152,9 +159,7 @@ function calculateEllipsoidVolume(length, width, ap, sourceUnit, factor) {
 
 function formatCalculatedVolume(volume, unit) {
   if (!isFinite(volume) || volume <= 0) return "";
-  var selected = LINEAR_MEASUREMENT_UNITS[unit] ? unit : getMeasurementUnit();
-  return volume.toFixed(2).replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1") +
-    " " + selected + "³";
+  return volume.toFixed(2).replace(/(\.\d*?[1-9])0+$|\.0+$/, "$1") + " cm³";
 }
 
 function hasCompleteThreeDimensions(length, ap, transverse) {

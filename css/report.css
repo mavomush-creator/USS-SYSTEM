@@ -227,8 +227,9 @@
   padding: 2mm;
   border: 0.25mm solid #cbd5e1;
   background: #fff;
-  page-break-inside: avoid;
-  break-inside: avoid;
+}
+.report-measurement-row.report-measurement-row-single {
+  grid-template-columns: minmax(0, 1fr);
 }
 .report-measurement-card .report-section-title {
   margin-top: 4px;
@@ -453,7 +454,10 @@
     break-inside: auto;
     page-break-inside: auto;
   }
-  body.printing-report .report-measurement-card,
+  body.printing-report .report-measurement-card {
+    break-inside: auto;
+    page-break-inside: auto;
+  }
   body.printing-report .report-image-item,
   body.printing-report .report-table tr {
     break-inside: avoid;
@@ -502,6 +506,9 @@
   }
   .report-measurement-row.pelvic-adnexa-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .report-measurement-row.report-measurement-row-single {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media screen and (max-width: 900px) {

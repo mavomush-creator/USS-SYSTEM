@@ -24,12 +24,26 @@ var defaultLogoDataUrl = null;
 })();
 
 async function generateAndSavePdf() {
-  try {
-    if (!window.jspdf || typeof window.jspdf.jsPDF !== "function") {
-      throw new Error("The PDF library is not available. Refresh the application and try again.");
+  if (!window.jspdf || typeof window.jspdf.jsPDF !== "function") {
+    alert("PDF generation failed: The PDF library is not available. Refresh the application and try again.");
+    return;
+  }
+  var filename = buildFilename();
+  var fileHandle = null;
+  if (window.showSaveFilePicker) {
+    try {
+      fileHandle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: "PDF Document", accept: { "application/pdf": [".pdf"] } }]
+      });
+    } catch (pickerError) {
+      if (pickerError && pickerError.name === "AbortError") return;
+      console.warn("Save file picker unavailable, falling back to download:", pickerError);
     }
+  }
+  try {
     var doc = await buildPdf();
-    await savePdf(doc, buildFilename());
+    await savePdf(doc, filename, fileHandle);
   } catch (error) {
     console.error(error);
     alert("PDF generation failed: " + (error && error.message ? error.message : error));
@@ -98,13 +112,13 @@ async function buildPdf() {
   try {
     await waitForReportImages(clone);
     var dimensions = measureReportClone(clone);
-    var layout = chooseReportPdfLayout(dimensions.width, dimensions.height, dimensions.breaks);
+    var layout = chooseReportPdfLayout(dimensions.width, dimensions.height, dimensions.breaks, dimensions.maxImageHeight);
     var naturalScale = 210 / dimensions.width;
 
     if (layout.scale < naturalScale * 0.92) {
       compactReportClone(clone);
       dimensions = measureReportClone(clone);
-      layout = chooseReportPdfLayout(dimensions.width, dimensions.height, dimensions.breaks);
+      layout = chooseReportPdfLayout(dimensions.width, dimensions.height, dimensions.breaks, dimensions.maxImageHeight);
     }
 
     var rasterScale = Math.min(3, Math.sqrt(16000000 / (dimensions.width * dimensions.height)));
@@ -116,13 +130,12 @@ async function buildPdf() {
     var canvas = await renderReportCloneToCanvas(clone, dimensions.width, dimensions.height, rasterScale);
     var jsPDF = window.jspdf.jsPDF;
     var doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+    var pageMetrics = getReportPdfPageMetrics();
     var pageW = doc.internal.pageSize.getWidth();
     var pageH = doc.internal.pageSize.getHeight();
-    var pageTop = 5;
-    var pageBottom = 13;
-    var segments = layout.pages === 1
-      ? [{ start: 0, end: dimensions.height }]
-      : [{ start: 0, end: layout.split }, { start: layout.split, end: dimensions.height }];
+    var pageTop = pageMetrics.top;
+    var pageBottom = pageMetrics.bottom;
+    var segments = layout.segments;
     var facilityName = typeof appSettings !== "undefined" && appSettings.facilityName
       ? appSettings.facilityName
       : "ALPHA HEALTH CENTRE III";
@@ -257,8 +270,11 @@ function measureReportClone(report) {
   }
 
   var imageItems = report.querySelectorAll(".report-image-item");
+  var maxImageHeight = 0;
   for (var imageIndex = 0; imageIndex < imageItems.length; imageIndex++) {
+    addBreak(imageItems[imageIndex], "top");
     addBreak(imageItems[imageIndex], "bottom");
+    maxImageHeight = Math.max(maxImageHeight, imageItems[imageIndex].getBoundingClientRect().height * rectScale);
   }
 
   var measurementRows = report.querySelectorAll(".report-measurement-row");
@@ -266,17 +282,26 @@ function measureReportClone(report) {
     addBreak(measurementRows[rowIndex], "bottom");
   }
 
-  var tables = report.querySelectorAll("table");
-  for (var tableIndex = 0; tableIndex < tables.length; tableIndex++) {
-    if (!tables[tableIndex].closest(".report-measurement-row")) addBreak(tables[tableIndex], "bottom");
+  var cards = report.querySelectorAll(".report-measurement-card");
+  for (var cardIndex = 0; cardIndex < cards.length; cardIndex++) {
+    addBreak(cards[cardIndex], "bottom");
   }
 
+  var tables = report.querySelectorAll("table");
+  for (var tableIndex = 0; tableIndex < tables.length; tableIndex++) {
+    var rows = tables[tableIndex].querySelectorAll("tr");
+    for (var tableRowIndex = 0; tableRowIndex < rows.length; tableRowIndex++) {
+      addBreak(rows[tableRowIndex], "bottom");
+    }
+  }
+
+  addBreak(report.querySelector(".report-clinician-grid"), "bottom");
   addBreak(report.querySelector(".report-ending-block"), "top");
   breakPositions = breakPositions.filter(function (position, index, positions) {
     return positions.indexOf(position) === index;
   }).sort(function (a, b) { return a - b; });
 
-  return { width: width, height: height, breaks: breakPositions };
+  return { width: width, height: height, breaks: breakPositions, maxImageHeight: maxImageHeight };
 }
 
 function compactReportClone(report) {
@@ -320,29 +345,63 @@ function compactReportClone(report) {
   }
 }
 
-function chooseReportPdfLayout(width, height, breakPositions) {
-  var pageWidth = 210;
-  var pageHeight = 297;
-  var pageTop = 5;
-  var pageBottom = 13;
-  var usableHeight = pageHeight - pageTop - pageBottom;
-  var naturalScale = pageWidth / width;
-  var onePageScale = Math.min(naturalScale, usableHeight / height);
+function getReportPdfPageMetrics() {
+  return { width: 210, height: 297, top: 8, bottom: 14, usableHeight: 275 };
+}
 
-  if (onePageScale >= naturalScale * 0.9) {
-    return { pages: 1, scale: onePageScale, split: null };
+function buildReportSegments(height, breakPositions, scale, usableHeight) {
+  var maxSegmentHeight = usableHeight / scale;
+  var candidates = (breakPositions || []).slice().sort(function (a, b) { return a - b; });
+  var segments = [];
+  var start = 0;
+  var guard = 0;
+
+  while (start < height - 0.5 && guard < 100) {
+    guard += 1;
+    var limit = start + maxSegmentHeight;
+    if (limit >= height - 0.5) {
+      segments.push({ start: start, end: height });
+      break;
+    }
+    var end = null;
+    for (var i = 0; i < candidates.length; i++) {
+      var candidate = candidates[i];
+      if (candidate > start + 1 && candidate <= limit + 0.5) end = candidate;
+    }
+    if (end == null) end = limit;
+    end = Math.min(height, Math.max(start + 1, end));
+    segments.push({ start: start, end: end });
+    start = end;
   }
 
-  var best = null;
-  breakPositions.forEach(function (position) {
-    var firstHeight = position;
-    var secondHeight = height - position;
-    var scale = Math.min(naturalScale, usableHeight / firstHeight, usableHeight / secondHeight);
-    if (!best || scale > best.scale) best = { pages: 2, scale: scale, split: position };
-  });
+  if (!segments.length) segments.push({ start: 0, end: height });
+  return segments;
+}
 
-  if (best) return best;
-  return { pages: 1, scale: onePageScale, split: null };
+function chooseReportPdfLayout(width, height, breakPositions, maxImageHeight) {
+  var metrics = getReportPdfPageMetrics();
+  var naturalScale = metrics.width / width;
+  var mediaScale = maxImageHeight > 0 ?
+    Math.min(naturalScale, metrics.usableHeight / maxImageHeight) : naturalScale;
+  var onePageScale = Math.min(naturalScale, metrics.usableHeight / height);
+
+  if (onePageScale >= naturalScale * 0.9) {
+    return {
+      pages: 1,
+      scale: onePageScale,
+      segments: [{ start: 0, end: height }],
+      split: null
+    };
+  }
+
+  var scale = Math.min(naturalScale, mediaScale);
+  var segments = buildReportSegments(height, breakPositions, scale, metrics.usableHeight);
+  return {
+    pages: segments.length,
+    scale: scale,
+    segments: segments,
+    split: segments.length > 1 ? segments[0].end : null
+  };
 }
 
 async function renderReportCloneToCanvas(report, width, height, scale) {
@@ -371,21 +430,15 @@ async function renderReportCloneToCanvas(report, width, height, scale) {
   return canvas;
 }
 
-async function savePdf(doc, filename) {
-  if (window.showSaveFilePicker) {
+async function savePdf(doc, filename, fileHandle) {
+  if (fileHandle) {
     try {
-      var handle = await window.showSaveFilePicker({
-        suggestedName: filename,
-        types: [{ description: "PDF Document", accept: { "application/pdf": [".pdf"] } }]
-      });
-      var writable = await handle.createWritable();
-      var blob = doc.output("blob");
-      await writable.write(blob);
+      var writable = await fileHandle.createWritable();
+      await writable.write(doc.output("blob"));
       await writable.close();
       return;
     } catch (error) {
-      if (error && error.name === "AbortError") return;
-      console.warn("Save file picker bypassed, falling back to download:", error);
+      console.warn("Could not write to the selected PDF file, falling back to download:", error);
     }
   }
   doc.save(filename);
