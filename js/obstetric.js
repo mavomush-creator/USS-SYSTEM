@@ -392,63 +392,6 @@ function getObstetricAnatomyEntries(anatomy) {
   return entries;
 }
 
-function getObstetricStructuredReportData(data) {
-  var structured = data.structured || createObstetricStructuredFindings();
-  var report = { anatomy: [], placenta: [], cervix: [], amniotic: [], bpp: [] };
-  for (var i = 0; i < data.fetusCount; i++) {
-    var fetalData = structured.fetuses && structured.fetuses[i] ? structured.fetuses[i] : {};
-    var anatomyRows = getObstetricAnatomyEntries(fetalData.anatomy);
-    if (anatomyRows.length) {
-      var pairedRows = [];
-      for (var anatomyIndex = 0; anatomyIndex < anatomyRows.length; anatomyIndex += 2) {
-        var first = anatomyRows[anatomyIndex];
-        var second = anatomyRows[anatomyIndex + 1] || ["", ""];
-        pairedRows.push([first[0], first[1], second[0], second[1]]);
-      }
-      report.anatomy.push({ title: data.fetusCount > 1 ? "Fetus " + (i + 1) : "", rows: pairedRows });
-    }
-
-    var bpp = fetalData.bpp || {};
-    var bppRows = [];
-    [["Fetal breathing movements", bpp.breathing], ["Gross body movements", bpp.grossMovements], ["Fetal tone", bpp.tone], ["Amniotic fluid volume", bpp.fluid]].forEach(function (item) {
-      if (item[1] != null && String(item[1]).trim()) bppRows.push([item[0], String(item[1]) + " / 2"]);
-    });
-    var total = getObstetricBppTotal(bpp);
-    if (total != null) bppRows.push(["Total BPP", total + " / 8"]);
-    if (bppRows.length) report.bpp.push({ title: data.fetusCount > 1 ? "Fetus " + (i + 1) : "", rows: bppRows });
-  }
-
-  var placenta = structured.placenta || {};
-  if (placenta.location) report.placenta.push(["Location", placenta.location]);
-  if (placenta.maturity) report.placenta.push(["Maturity", placenta.maturity]);
-  if (placenta.abnormality) report.placenta.push(["Abnormal finding", placenta.abnormality + (placenta.abnormality === "Other" && placenta.abnormalityOther ? " - " + placenta.abnormalityOther : "")]);
-  if (placenta.other) report.placenta.push(["Other placental findings", placenta.other]);
-
-  var cervix = structured.cervix || {};
-  if (cervix.length != null && String(cervix.length).trim()) {
-    var length = Number(cervix.length);
-    var interpretation = length <= 20 ? "Very short cervix" : (length < 25 ? "Short cervix" : "Reassuring");
-    report.cervix.push(["Cervical length", formatLinearValue(cervix.length, getMeasurementUnit())]);
-    report.cervix.push(["Interpretation", interpretation + " (" + getObstetricCervicalLengthReferenceText() + ")"]);
-  }
-  if (cervix.canal) report.cervix.push(["Cervical canal", cervix.canal]);
-  if (Array.isArray(cervix.abnormalities) && cervix.abnormalities.length) {
-    report.cervix.push(["Abnormal findings", cervix.abnormalities.join(", ") + (cervix.abnormalities.indexOf("Funnelling") >= 0 && cervix.funnelType ? " (" + cervix.funnelType + " funnel)" : "")]);
-  }
-  if (cervix.other) report.cervix.push(["Other cervical findings", cervix.other]);
-  if (cervix.internalOs) report.cervix.push(["Internal OS status", cervix.internalOs]);
-
-  var amniotic = structured.amniotic || {};
-  if (amniotic.volume != null && String(amniotic.volume).trim()) {
-    report.amniotic.push(["Volume", amniotic.volume + " cm (" + getObstetricFluidVolumeInterpretation(amniotic.volume) + ")"]);
-  }
-  if (amniotic.sdvp != null && String(amniotic.sdvp).trim()) {
-    report.amniotic.push(["SDVP", amniotic.sdvp + " cm (" + getObstetricSdvpInterpretation(amniotic.sdvp) + ")"]);
-  }
-  if (amniotic.afi != null && String(amniotic.afi).trim()) report.amniotic.push(["AFI", amniotic.afi + " cm"]);
-  return report;
-}
-
 function getObstetricFluidVolumeInterpretation(value) {
   if (value == null || String(value).trim() === "") return "";
   var amount = linearFromMillimetres(value, "cm");
