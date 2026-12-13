@@ -75,6 +75,10 @@ async function buildPdf() {
     throw new Error("The PDF library is not available. Refresh the application and try again.");
   }
 
+  // Rebuild the live preview first so the exported PDF always reflects the
+  // currently selected trimester (the PDF is rendered from the preview markup).
+  if (typeof updatePreview === "function") updatePreview();
+
   var report = document.getElementById("reportPreview");
   if (!report || !report.firstElementChild || !report.offsetWidth) {
     throw new Error("The Live Report Preview is unavailable. Open the report preview and try again.");

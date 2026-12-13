@@ -372,10 +372,17 @@ function buildPreviewMeasurementsHtml(examType) {
     if (et === "obstetric" && typeof getObstetricData === "function") {
       var d = getObstetricData();
       if (!d) return '';
+      // First-trimester reports contain ONLY biometry (GS, CRL, YS, MSD, FHR)
+      // and obstetric dating (GA, LMP, EDD plus first-trimester observations).
+      // Placenta, fetal anatomy, cervix, amniotic fluid and BPP belong to the
+      // second/third trimester and must never leak into a first-trimester report.
+      var isFirstTrimester = d.trimester === "first";
       var obstetricReport = getObstetricStructuredReportData(d);
       var obstetricHtml = '<div class="report-section-title">OBSTETRIC ULTRASOUND</div>';
       var biometryRows = [["Number of gestations", String(d.fetusCount)]];
-      var biometryKeys = ["GS", "CRL", "BPD", "HC", "AC", "FL", "EFW"];
+      var biometryKeys = isFirstTrimester
+        ? ["GS", "CRL", "YS", "MSD", "FHR"]
+        : ["GS", "CRL", "BPD", "HC", "AC", "FL", "EFW"];
       d.fetuses.slice(0, d.fetusCount).forEach(function (fetus, fetusIndex) {
         (d.measurementDefs || []).forEach(function (measurement) {
           var amount = Number(fetus.measurements[measurement.key]);
@@ -390,21 +397,35 @@ function buildPreviewMeasurementsHtml(examType) {
         var prefix = d.fetusCount > 1 ? "Fetus " + (fetusIndex + 1) + " - " : "";
         var ageText = getObstetricAgeText(fetus);
         if (ageText) datingRows.push([prefix + "Gestational age", ageText]);
-        var heartRate = (d.measurementDefs || []).filter(function (item) { return item.key === "FHR"; })[0];
-        var heartRateValue = heartRate && Number(fetus.measurements[heartRate.key]);
-        if (heartRate && isFinite(heartRateValue) && heartRateValue > 0) {
-          datingRows.push([prefix + "Fetal heart rate / cardiac activity",
-            getObstetricMeasurementText(heartRate, heartRateValue)]);
+        if (!isFirstTrimester) {
+          // In the first trimester FHR is reported with the biometry instead.
+          var heartRate = (d.measurementDefs || []).filter(function (item) { return item.key === "FHR"; })[0];
+          var heartRateValue = heartRate && Number(fetus.measurements[heartRate.key]);
+          if (heartRate && isFinite(heartRateValue) && heartRateValue > 0) {
+            datingRows.push([prefix + "Fetal heart rate / cardiac activity",
+              getObstetricMeasurementText(heartRate, heartRateValue)]);
+          }
+          var presentation = fetus.findings && fetus.findings.presentation;
+          if (presentation) datingRows.push([prefix + "Presentation", presentation]);
         }
-        var presentation = fetus.findings && fetus.findings.presentation;
-        if (presentation) datingRows.push([prefix + "Presentation", presentation]);
       });
       if (d.fields.lmp) datingRows.push(["LMP", d.fields.lmp]);
       if (d.fields.gaByLmp) datingRows.push(["Gestational age by LMP", d.fields.gaByLmp]);
       if (d.fields.edd) datingRows.push(["EDD", d.fields.edd]);
-      obstetricReport.placenta.forEach(function (row) {
-        if (row[1]) datingRows.push(["Placenta - " + row[0], row[1]]);
-      });
+      if (isFirstTrimester) {
+        // First-trimester observations stay under Obstetric Dating so the report
+        // keeps only its two first-trimester sections.
+        if (d.fields.previousScanGa) datingRows.push(["Gestational age by previous scan", d.fields.previousScanGa]);
+        if (d.fields.typeOfTwins) datingRows.push(["Type of twins / multiple gestation", d.fields.typeOfTwins]);
+        [["uterine", "Uterine findings"], ["adnexal", "Adnexal findings"], ["other", "Other observations"]]
+          .forEach(function (row) {
+            if (d.fields[row[0]]) datingRows.push([row[1], d.fields[row[0]]]);
+          });
+      } else {
+        obstetricReport.placenta.forEach(function (row) {
+          if (row[1]) datingRows.push(["Placenta - " + row[0], row[1]]);
+        });
+      }
 
       function renderObstetricCard(title, rows) {
         if (!rows.length) return "";
@@ -422,8 +443,11 @@ function buildPreviewMeasurementsHtml(examType) {
         { html: biometryCard },
         { html: datingCard }
       ]);
-      obstetricHtml += buildObstetricStructuredPreviewHtml(d);
+      // Never build the second/third-trimester structured sections for a
+      // first-trimester report. The helper repeats this guard defensively.
+      if (!isFirstTrimester) obstetricHtml += buildObstetricStructuredPreviewHtml(d);
       function buildObstetricStructuredPreviewHtml(data) {
+        if (!data || data.trimester === "first") return "";
         var report = getObstetricStructuredReportData(data);
         var multipleTables = data.fetusCount > 1 ? getObstetricMultipleTableData(data, report) : null;
         var html = "";

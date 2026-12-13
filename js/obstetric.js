@@ -1462,6 +1462,10 @@ function getObstetricAnatomyEntries(anatomy) {
 function getObstetricStructuredReportData(data) {
   var structured = data.structured || createObstetricStructuredFindings();
   var report = { anatomy: [], placenta: [], cervix: [], amniotic: [], bpp: [], additional: [] };
+  // First-trimester reports only contain biometry and obstetric dating data.
+  // Return early so stale second/third-trimester values (placenta, fetal
+  // anatomy, cervix, amniotic fluid, BPP) can never appear in the preview or PDF.
+  if (data.trimester === "first") return report;
   for (var i = 0; i < data.fetusCount; i++) {
     var fetalData = structured.fetuses && structured.fetuses[i] ? structured.fetuses[i] : {};
     var anatomyRows = getObstetricAnatomyEntries(fetalData.anatomy);
@@ -1572,6 +1576,8 @@ function getObstetricStructuredReportData(data) {
 }
 
 function getObstetricMultipleTableData(data, report) {
+  // Multiple-gestation tables only describe second/third-trimester structures.
+  if (!data || data.trimester === "first") return null;
   function collectRows(source, labelPattern, columnCount, getColumnIndexes) {
     var labels = [];
     var valuesByLabel = {};
