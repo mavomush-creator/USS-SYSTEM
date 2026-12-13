@@ -29,7 +29,7 @@ function renderImageSlots() {
     if (img) html += '<button type="button" class="btn-secondary btn-sm" data-remove="' + i + '">Remove</button>';
     html += '</div>';
     if (img) {
-      html += '<div class="image-preview-box"><img src="' + img.dataUrl + '" alt="Ultrasound image ' + (i + 1) + '" /></div>';
+      html += '<div class="image-preview-box"><img src="' + escapeHtml(img.dataUrl) + '" alt="Ultrasound image ' + (i + 1) + '" /></div>';
       html += '<div class="image-slot-controls">';
       html += '<label>Size:</label><select class="image-size-select" data-size="' + i + '">';
       for (var s = 0; s < IMAGE_SIZE_OPTIONS.length; s++) {

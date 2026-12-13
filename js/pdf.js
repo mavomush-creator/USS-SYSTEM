@@ -63,7 +63,9 @@ function buildFilename() {
       trimester = "_" + String(obstetricData.trimester).toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
     }
   }
-  var date = String(patient.date || new Date().toISOString().slice(0, 10))
+  var today = new Date();
+  var localToday = today.getFullYear() + "-" + ("0" + (today.getMonth() + 1)).slice(-2) + "-" + ("0" + today.getDate()).slice(-2);
+  var date = String(patient.date || localToday)
     .replace(/[^0-9]+/g, "_").replace(/^_+|_+$/g, "");
   return name + "_" + examLabel + trimester + "_" + date + ".pdf";
 }

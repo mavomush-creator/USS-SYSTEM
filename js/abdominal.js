@@ -620,7 +620,6 @@ function renderAbdominalModule() {
   });
   container.innerHTML = html;
   bindNumericMeasurementInputs(container);
-  bindNumericMeasurementInputs(container);
   var scopeSelect = document.getElementById("abdominalScope");
   if (scopeSelect) {
     scopeSelect.addEventListener("change", function () {

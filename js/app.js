@@ -199,6 +199,7 @@ function clearReportForm() {
   appState.examType = null;
   appState.images = [null, null, null];
   if (typeof resetObstetricState === "function") resetObstetricState();
+  if (typeof resetPelvicState === "function") resetPelvicState();
   if (typeof resetAbdominalState === "function") resetAbdominalState();
   document.querySelectorAll(".exam-card").forEach(function (card) { card.classList.remove("active"); });
   var moduleCard = document.getElementById("examModuleCard");
@@ -226,10 +227,11 @@ function setDefaultDateTime() {
   var dtInput = document.getElementById("reportDateTime");
   var dateInput = document.getElementById("examDate");
   var now = new Date();
-  var isoLocal = now.toISOString().slice(0, 16);
-  var isoDate = now.toISOString().slice(0, 10);
-  if (dtInput && !dtInput.value) dtInput.value = isoLocal;
-  if (dateInput && !dateInput.value) dateInput.value = isoDate;
+  var pad = function (value) { return ("0" + value).slice(-2); };
+  var localDate = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+  var localDateTime = localDate + "T" + pad(now.getHours()) + ":" + pad(now.getMinutes());
+  if (dtInput && !dtInput.value) dtInput.value = localDateTime;
+  if (dateInput && !dateInput.value) dateInput.value = localDate;
 }
 
 function val(id) {

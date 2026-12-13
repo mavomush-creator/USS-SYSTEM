@@ -51,16 +51,18 @@ function setPatientData(d) {
   setVal("nextOfKin", d.nextOfKin);
   setVal("contactNumber", d.contact);
   if (d.examType) selectExamType(d.examType);
+  var sel = document.getElementById("examTechnique");
+  if (sel) sel.value = "";
+  setVal("customTechnique", "");
   if (d.technique) {
-    var sel = document.getElementById("examTechnique");
     var opts = ["Transabdominal","Transvaginal","Both"];
     if (sel && opts.indexOf(d.technique) >= 0) sel.value = d.technique;
     else if (sel) {
       sel.value = "Other";
       setVal("customTechnique", d.technique);
     }
-    if (typeof updateCustomTechniqueVisibility === "function") updateCustomTechniqueVisibility();
   }
+  if (typeof updateCustomTechniqueVisibility === "function") updateCustomTechniqueVisibility();
 }
 
 function setVal(id, v) {

@@ -557,9 +557,10 @@ function getObstetricFindingRows(data) {
   return rows;
 }
 
+// Shared HTML escaper. preview.js declares the same helper, so keep both in sync.
 function escapeHtml(s) {
   if (s == null) return "";
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
 }
 function renderObstetricModule() {
   var container = document.getElementById("examModuleContainer");

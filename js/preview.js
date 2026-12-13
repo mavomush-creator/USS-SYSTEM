@@ -19,7 +19,7 @@ function updatePreview() {
     var container = document.getElementById("reportPreview");
     if (container) {
       container.innerHTML = '<div style="color:#dc2626; padding:15px; background:#fee2e2; border:1px solid #f87171; border-radius:6px;">' +
-        '<strong>Preview Error:</strong> ' + (err && err.message ? err.message : err) +
+        '<strong>Preview Error:</strong> ' + escapeHtml(err && err.message ? err.message : err) +
         '<br/><small>Check browser Console (F12) for details.</small></div>';
     }
   }
@@ -166,28 +166,11 @@ function buildReportHtml() {
   }
   var tech = safeVal("examTechnique");
   var technique = tech === "Other" ? safeVal("customTechnique") : tech;
-  var s = typeof appSettings !== "undefined" ? appSettings : {};
-
-  // Direct DOM retrieval to prevent missing fields or stale state
-  var name = safeVal("patientName");
-  var age = safeVal("patientAge");
-  var sex = safeVal("patientSex");
-  var address = safeVal("patientAddress");
-  var number = safeVal("patientNumber");
-  var date = safeVal("examDate");
-  var referring = safeVal("referringClinician");
-  var indication = safeVal("clinicalIndication");
-  var contact = safeVal("contactNumber");
-  var examType = (typeof appState !== "undefined" && appState.examType) ? appState.examType : (typeof currentExamType !== "undefined" && currentExamType ? currentExamType : safeVal("examTypeDisplay"));
-  if (examType && examType.toString().toUpperCase().indexOf("OBSTETRIC") >= 0 && examType.toString().toLowerCase().indexOf("uss") >= 0 && examType.toString().toLowerCase() !== "obstetric") {
-    examType = "obstetric";
-  } else if (examType && examType.toString().toUpperCase().indexOf("PELVIC") >= 0 && examType.toString().toLowerCase().indexOf("uss") >= 0 && examType.toString().toLowerCase() !== "pelvic") {
-    examType = "pelvic";
-  } else if (examType && examType.toString().toUpperCase().indexOf("ABDOMINAL") >= 0 && examType.toString().toLowerCase().indexOf("uss") >= 0 && examType.toString().toLowerCase() !== "abdominal") {
-    examType = "abdominal";
+  var examTypeLabel = "";
+  if (examType) {
+    var examTypeText = examType.toString();
+    examTypeLabel = examTypeText.toLowerCase().indexOf("uss") >= 0 ? examTypeText.toUpperCase() : examTypeText.toUpperCase() + " USS";
   }
-  var tech = safeVal("examTechnique");
-  var technique = tech === "Other" ? safeVal("customTechnique") : tech;
 
   var findings = safeVal("findingsText");
   var conclusion = safeVal("conclusionText");
@@ -223,7 +206,7 @@ function buildReportHtml() {
       <div class="report-content-layer">
     <header class="report-letterhead">
       <div class="report-letterhead-logo">
-        <img class="report-logo" src="${logoSrc}" alt="Facility Logo" />
+        <img class="report-logo" src="${escapeHtml(logoSrc)}" alt="Facility Logo" />
       </div>
       <div class="report-letterhead-details">
         <div class="report-facility">${escapeHtml(s.facilityName || 'ALPHA HEALTH CENTRE III')}</div>
@@ -238,26 +221,26 @@ function buildReportHtml() {
     <div class="report-section-heading">PATIENT &amp; EXAMINATION DETAILS</div>
     <table class="report-table report-metadata-grid">
       <tr>
-        <td style="font-weight:bold; color:#1e3a8a; width:22%; padding:2px 0;">Patient name</td><td style="width:28%; padding:2px 0;">${name}</td>
-        <td style="font-weight:bold; color:#1e3a8a; width:22%; padding:2px 0;">Age</td><td style="width:28%; padding:2px 0;">${age}</td>
+        <td style="font-weight:bold; color:#1e3a8a; width:22%; padding:2px 0;">Patient name</td><td style="width:28%; padding:2px 0;">${escapeHtml(name)}</td>
+        <td style="font-weight:bold; color:#1e3a8a; width:22%; padding:2px 0;">Age</td><td style="width:28%; padding:2px 0;">${escapeHtml(age)}</td>
       </tr>
       <tr>
-        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Sex</td><td style="padding:2px 0;">${sex}</td>
-        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Examination date</td><td style="padding:2px 0;">${date}</td>
+        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Sex</td><td style="padding:2px 0;">${escapeHtml(sex)}</td>
+        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Examination date</td><td style="padding:2px 0;">${escapeHtml(date)}</td>
       </tr>
       <tr>
-        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Examination type</td><td style="padding:2px 0;">${examType ? (examType.toString().toLowerCase().indexOf('uss') >= 0 ? examType.toString().toUpperCase() : examType.toString().toUpperCase() + ' USS') : ''}</td>
-        <td style="font-weight:bold; color:#1e3a8a; padding:0;">Technique</td><td style="padding:0;">${technique}</td>
+        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Examination type</td><td style="padding:2px 0;">${escapeHtml(examTypeLabel)}</td>
+        <td style="font-weight:bold; color:#1e3a8a; padding:0;">Technique</td><td style="padding:0;">${escapeHtml(technique)}</td>
       </tr>
       <tr>
-        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Address</td><td style="padding:2px 0;" colspan="3">${address || ''}</td>
+        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Address</td><td style="padding:2px 0;" colspan="3">${escapeHtml(address || '')}</td>
       </tr>
       <tr>
-        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Next of kin</td><td style="padding:2px 0;">${nextOfKin || ''}</td>
-        <td style="font-weight:bold; color:#1e3a8a; padding:0;">Contact number</td><td style="padding:0;">${contact}</td>
+        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Next of kin</td><td style="padding:2px 0;">${escapeHtml(nextOfKin || '')}</td>
+        <td style="font-weight:bold; color:#1e3a8a; padding:0;">Contact number</td><td style="padding:0;">${escapeHtml(contact)}</td>
       </tr>
       <tr>
-        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Clinical indication</td><td style="padding:2px 0;" colspan="3">${indication || ''}</td>
+        <td style="font-weight:bold; color:#1e3a8a; padding:2px 0;">Clinical indication</td><td style="padding:2px 0;" colspan="3">${escapeHtml(indication || '')}</td>
       </tr>
     </table>
 

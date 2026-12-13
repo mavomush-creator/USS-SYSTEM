@@ -135,6 +135,9 @@ function collectAllData() {
 
 function restoreAllData(data) {
   if (!data) return;
+  if (typeof resetObstetricState === "function") resetObstetricState();
+  if (typeof resetPelvicState === "function") resetPelvicState();
+  if (typeof resetAbdominalState === "function") resetAbdominalState();
   if (data.measurementUnit && LINEAR_MEASUREMENT_UNITS[data.measurementUnit]) {
     appSettings.measurementUnit = data.measurementUnit;
     var unitSelect = document.getElementById("settingsMeasurementUnit");
@@ -160,7 +163,7 @@ function restoreAllData(data) {
   setVal("clinicianDesignation", data.clinicianDesignation);
   setVal("reportDateTime", data.reportDateTime);
   setVal("signatureText", data.signature);
-  if (data.images) setImagesData(data.images);
+  if (typeof setImagesData === "function") setImagesData(data.images);
   if (typeof updatePreview === "function") updatePreview();
   workingCopyDirty = false;
   if (typeof scheduleWorkingCopySave === "function") scheduleWorkingCopySave();
@@ -331,7 +334,10 @@ function initDraftBackupControls() {
 }
 
 function draftBackupFilename() {
-  var stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  var now = new Date();
+  var pad = function (value) { return ("0" + value).slice(-2); };
+  var stamp = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) +
+    "T" + pad(now.getHours()) + "-" + pad(now.getMinutes());
   return "uss_drafts_backup_" + stamp + ".json";
 }
 

@@ -12,6 +12,17 @@ var pelvicRepeaters = {
 };
 var pelvicCanonicalMeasurements = {};
 
+function resetPelvicState() {
+  pelvicCanonicalMeasurements = {};
+  pelvicRepeaters = {
+    fibroids: [],
+    rightOvarianLesions: [],
+    leftOvarianLesions: [],
+    rightAdnexalLesions: [],
+    leftAdnexalLesions: []
+  };
+}
+
 function pelvicTooltip(text) {
   return '<span class="abd-tooltip" tabindex="0" aria-label="Information" aria-expanded="false"><span aria-hidden="true">i</span><span class="abd-tooltip-bubble">' +
     escapeHtml(text) + '</span></span>';
