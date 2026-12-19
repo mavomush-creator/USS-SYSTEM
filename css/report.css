@@ -248,6 +248,40 @@
 .report-measurement-card .report-table td {
   overflow-wrap: anywhere;
 }
+/* Multiple pregnancy (2+ fetuses): one column per fetus plus an Average column.
+   Fixed layout keeps the columns equal and inside the printable page width. */
+.report-table.report-multi-fetus-table {
+  table-layout: fixed;
+}
+.report-multi-fetus-table th,
+.report-multi-fetus-table td {
+  padding: 2px 5px;
+  font-size: 8.5pt;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.report-multi-fetus-table thead th {
+  text-align: center;
+  white-space: normal;
+}
+.report-multi-fetus-table th:first-child {
+  width: 22%;
+}
+.report-multi-fetus-table thead th:first-child,
+.report-multi-fetus-table tbody th {
+  text-align: left;
+  white-space: normal;
+}
+.report-multi-fetus-table tbody td {
+  text-align: center;
+}
+.report-multi-fetus-table tbody td.report-multi-fetus-shared {
+  text-align: left;
+}
+.report-multi-fetus-table td.report-multi-fetus-average {
+  font-weight: 600;
+}
 .report-image-item,
 .report-table tr {
   page-break-inside: avoid;

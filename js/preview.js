@@ -379,70 +379,13 @@ function buildPreviewMeasurementsHtml(examType) {
       var isFirstTrimester = d.trimester === "first";
       var obstetricReport = getObstetricStructuredReportData(d);
       var obstetricHtml = '<div class="report-section-title">OBSTETRIC ULTRASOUND</div>';
-      var biometryRows = [["Number of gestations", String(d.fetusCount)]];
-      var biometryKeys = isFirstTrimester
-        ? ["GS", "CRL", "YS", "MSD", "FHR"]
-        : ["GS", "CRL", "BPD", "HC", "AC", "FL", "EFW"];
-      d.fetuses.slice(0, d.fetusCount).forEach(function (fetus, fetusIndex) {
-        (d.measurementDefs || []).forEach(function (measurement) {
-          var amount = Number(fetus.measurements[measurement.key]);
-          if (biometryKeys.indexOf(measurement.key) < 0 || !isFinite(amount) || amount <= 0) return;
-          var label = d.fetusCount > 1 ? "Fetus " + (fetusIndex + 1) + " - " : "";
-          biometryRows.push([label + measurement.label, getObstetricMeasurementText(measurement, amount)]);
-        });
-      });
-
-      var datingRows = [];
-      d.fetuses.slice(0, d.fetusCount).forEach(function (fetus, fetusIndex) {
-        var prefix = d.fetusCount > 1 ? "Fetus " + (fetusIndex + 1) + " - " : "";
-        var ageText = getObstetricAgeText(fetus);
-        if (ageText) datingRows.push([prefix + "Gestational age", ageText]);
-        if (!isFirstTrimester) {
-          // In the first trimester FHR is reported with the biometry instead.
-          var heartRate = (d.measurementDefs || []).filter(function (item) { return item.key === "FHR"; })[0];
-          var heartRateValue = heartRate && Number(fetus.measurements[heartRate.key]);
-          if (heartRate && isFinite(heartRateValue) && heartRateValue > 0) {
-            datingRows.push([prefix + "Fetal heart rate / cardiac activity",
-              getObstetricMeasurementText(heartRate, heartRateValue)]);
-          }
-          var presentation = fetus.findings && fetus.findings.presentation;
-          if (presentation) datingRows.push([prefix + "Presentation", presentation]);
-        }
-      });
-      if (d.fields.lmp) datingRows.push(["LMP", d.fields.lmp]);
-      if (d.fields.gaByLmp) datingRows.push(["Gestational age by LMP", d.fields.gaByLmp]);
-      if (d.fields.edd) datingRows.push(["EDD", d.fields.edd]);
-      if (isFirstTrimester) {
-        // First-trimester observations stay under Obstetric Dating so the report
-        // keeps only its two first-trimester sections.
-        if (d.fields.previousScanGa) datingRows.push(["Gestational age by previous scan", d.fields.previousScanGa]);
-        if (d.fields.typeOfTwins) datingRows.push(["Type of twins / multiple gestation", d.fields.typeOfTwins]);
-        [["uterine", "Uterine findings"], ["adnexal", "Adnexal findings"], ["other", "Other observations"]]
-          .forEach(function (row) {
-            if (d.fields[row[0]]) datingRows.push([row[1], d.fields[row[0]]]);
-          });
+      if (d.fetusCount > 1) {
+        // Multiple pregnancy: every fetus is reported in its own column instead
+        // of repeating a "Fetus X - " prefix on every row label.
+        obstetricHtml += buildObstetricMultipleFetusHtml(d, isFirstTrimester, obstetricReport);
       } else {
-        obstetricReport.placenta.forEach(function (row) {
-          if (row[1]) datingRows.push(["Placenta - " + row[0], row[1]]);
-        });
+        obstetricHtml += buildObstetricSingleFetusHtml(d, isFirstTrimester, obstetricReport);
       }
-
-      function renderObstetricCard(title, rows) {
-        if (!rows.length) return "";
-        var result = '<section class="report-measurement-card"><div class="report-section-title">' +
-          escapeHtml(title) + '</div><table class="report-table report-table-two-column"><tbody>';
-        rows.forEach(function (row) {
-          result += '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + escapeHtml(row[1]) + '</td></tr>';
-        });
-        return result + '</tbody></table></section>';
-      }
-
-      var biometryCard = renderObstetricCard("OBSTETRIC BIOMETRY & MEASUREMENTS", biometryRows);
-      var datingCard = renderObstetricCard("OBSTETRIC DATING & FINDINGS", datingRows);
-      obstetricHtml += buildReportMeasurementRow([
-        { html: biometryCard },
-        { html: datingCard }
-      ]);
       // Never build the second/third-trimester structured sections for a
       // first-trimester report. The helper repeats this guard defensively.
       if (!isFirstTrimester) obstetricHtml += buildObstetricStructuredPreviewHtml(d);
@@ -530,7 +473,14 @@ function buildPreviewMeasurementsHtml(examType) {
           });
         }
         var findingRows = getObstetricFindingRows(data).filter(function (row) {
-          return !/gestational age|estimated date of delivery|\bLMP\b/i.test(row[0]);
+          if (/gestational age|estimated date of delivery|\bLMP\b/i.test(row[0])) return false;
+          // Multiple pregnancies report the gestation type with the per-fetus
+          // dating table, so it is not repeated as a standalone finding.
+          if (data.fetusCount > 1 && /type of twins|multiple gestation|gestation type/i.test(row[0])) return false;
+          return true;
+        }).map(function (row) {
+          // The report always calls this finding "Gestation type".
+          return /type of twins|multiple gestation/i.test(row[0]) ? ["Gestation type", row[1]] : row;
         });
         addToColumn(0, function () { addFindingRows(findingRows); });
         addToColumn(1, function () { addRows("CERVIX", report.cervix); });
@@ -686,6 +636,260 @@ function buildPreviewMeasurementsHtml(examType) {
     console.warn("Could not parse measurement data for preview:", e);
   }
   return '';
+}
+
+// Single-gestation obstetric report (unchanged two-column card layout).
+function buildObstetricSingleFetusHtml(d, isFirstTrimester, obstetricReport) {
+  var biometryRows = [["Number of gestations", String(d.fetusCount)]];
+  var biometryKeys = isFirstTrimester
+    ? ["GS", "CRL", "YS", "MSD", "FHR"]
+    : ["GS", "CRL", "BPD", "HC", "AC", "FL", "EFW"];
+  d.fetuses.slice(0, d.fetusCount).forEach(function (fetus, fetusIndex) {
+    (d.measurementDefs || []).forEach(function (measurement) {
+      var amount = Number(fetus.measurements[measurement.key]);
+      if (biometryKeys.indexOf(measurement.key) < 0 || !isFinite(amount) || amount <= 0) return;
+      var label = d.fetusCount > 1 ? "Fetus " + (fetusIndex + 1) + " - " : "";
+      biometryRows.push([label + measurement.label, getObstetricMeasurementText(measurement, amount)]);
+    });
+  });
+
+  var datingRows = [];
+  d.fetuses.slice(0, d.fetusCount).forEach(function (fetus, fetusIndex) {
+    var prefix = d.fetusCount > 1 ? "Fetus " + (fetusIndex + 1) + " - " : "";
+    var ageText = getObstetricAgeText(fetus);
+    if (ageText) datingRows.push([prefix + "Gestational age", ageText]);
+    if (!isFirstTrimester) {
+      // In the first trimester FHR is reported with the biometry instead.
+      var heartRate = (d.measurementDefs || []).filter(function (item) { return item.key === "FHR"; })[0];
+      var heartRateValue = heartRate && Number(fetus.measurements[heartRate.key]);
+      if (heartRate && isFinite(heartRateValue) && heartRateValue > 0) {
+        datingRows.push([prefix + "Fetal heart rate / cardiac activity",
+          getObstetricMeasurementText(heartRate, heartRateValue)]);
+      }
+      var presentation = fetus.findings && fetus.findings.presentation;
+      if (presentation) datingRows.push([prefix + "Presentation", presentation]);
+    }
+  });
+  if (d.fields.lmp) datingRows.push(["LMP", d.fields.lmp]);
+  if (d.fields.gaByLmp) datingRows.push(["Gestational age by LMP", d.fields.gaByLmp]);
+  if (d.fields.edd) datingRows.push(["EDD", d.fields.edd]);
+  if (isFirstTrimester) {
+    // First-trimester observations stay under Obstetric Dating so the report
+    // keeps only its two first-trimester sections.
+    if (d.fields.previousScanGa) datingRows.push(["Gestational age by previous scan", d.fields.previousScanGa]);
+    if (d.fields.typeOfTwins) datingRows.push(["Gestation type", d.fields.typeOfTwins]);
+    [["uterine", "Uterine findings"], ["adnexal", "Adnexal findings"], ["other", "Other observations"]]
+      .forEach(function (row) {
+        if (d.fields[row[0]]) datingRows.push([row[1], d.fields[row[0]]]);
+      });
+  } else {
+    obstetricReport.placenta.forEach(function (row) {
+      if (row[1]) datingRows.push(["Placenta - " + row[0], row[1]]);
+    });
+  }
+
+  function renderObstetricCard(title, rows) {
+    if (!rows.length) return "";
+    var result = '<section class="report-measurement-card"><div class="report-section-title">' +
+      escapeHtml(title) + '</div><table class="report-table report-table-two-column"><tbody>';
+    rows.forEach(function (row) {
+      result += '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + escapeHtml(row[1]) + '</td></tr>';
+    });
+    return result + '</tbody></table></section>';
+  }
+
+  return buildReportMeasurementRow([
+    { html: renderObstetricCard("OBSTETRIC BIOMETRY & MEASUREMENTS", biometryRows) },
+    { html: renderObstetricCard("OBSTETRIC DATING & FINDINGS", datingRows) }
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// Multiple pregnancy (2 or more fetuses) report tables.
+// Every fetus is rendered in its own column, so row labels no longer repeat a
+// "Fetus X - " prefix. Weight (EFW) and fetal heart rate (FHR) are never
+// averaged; linear measurements keep their average.
+// ---------------------------------------------------------------------------
+var OB_REPORT_UNAVERAGED_KEYS = ["EFW", "FHR"];
+
+function getObstetricReportFetuses(data) {
+  // Always returns exactly fetusCount entries so every row lines up with the
+  // per-fetus columns, even when a fetus has not been filled in yet.
+  var fetuses = [];
+  for (var fetusIndex = 0; fetusIndex < data.fetusCount; fetusIndex++) {
+    fetuses.push((data.fetuses || [])[fetusIndex] || { measurements: {}, findings: {} });
+  }
+  return fetuses;
+}
+
+function getObstetricReportFetusHeaders(fetusCount, withAverage) {
+  var headers = [];
+  for (var fetusIndex = 0; fetusIndex < fetusCount; fetusIndex++) {
+    headers.push("Fetus " + (fetusIndex + 1));
+  }
+  if (withAverage) headers.push("Average");
+  return headers;
+}
+
+function buildObstetricReportMultiFetusTable(firstHeader, columnHeaders, rows) {
+  if (!rows.length) return "";
+  var html = '<table class="report-table report-multi-fetus-table"><thead><tr><th>' +
+    escapeHtml(firstHeader) + '</th>';
+  columnHeaders.forEach(function (header) {
+    html += '<th>' + escapeHtml(header) + '</th>';
+  });
+  html += '</tr></thead><tbody>';
+  rows.forEach(function (row) {
+    var title = row.title ? ' title="' + escapeHtml(row.title) + '"' : "";
+    html += '<tr><th' + title + '>' + escapeHtml(row.label) + '</th>';
+    if (row.span != null) {
+      // Shared value (dating, gestation type, placenta, observations): spans
+      // every fetus column plus the average column.
+      html += '<td class="report-multi-fetus-shared" colspan="' + columnHeaders.length + '">' +
+        escapeHtml(row.span) + '</td></tr>';
+      return;
+    }
+    (row.values || []).forEach(function (value) {
+      html += '<td>' + escapeHtml(value) + '</td>';
+    });
+    if (row.average != null) {
+      html += '<td class="report-multi-fetus-average">' + escapeHtml(row.average) + '</td>';
+    }
+    html += '</tr>';
+  });
+  return html + '</tbody></table>';
+}
+
+function getObstetricReportAbbreviation(measurement) {
+  // Canonical keys are the standard report abbreviations (GS, CRL, YS, MSD,
+  // BPD, HC, AC, FL, HL, EFW, FHR).
+  return (measurement && (measurement.key || measurement.label)) || "";
+}
+
+function getObstetricReportMultipleBiometryRows(data, isFirstTrimester) {
+  var fetuses = getObstetricReportFetuses(data);
+  var biometryKeys = isFirstTrimester
+    ? ["GS", "CRL", "YS", "MSD", "FHR"]
+    : ["GS", "CRL", "BPD", "HC", "AC", "FL", "HL", "EFW"];
+  var rows = [];
+  (data.measurementDefs || []).forEach(function (measurement) {
+    if (biometryKeys.indexOf(measurement.key) < 0) return;
+    var values = [];
+    var measuredValues = [];
+    fetuses.forEach(function (fetus) {
+      var amount = Number(fetus.measurements[measurement.key]);
+      if (isFinite(amount) && amount > 0) {
+        values.push(getObstetricMeasurementText(measurement, amount));
+        measuredValues.push(amount);
+      } else {
+        values.push("-");
+      }
+    });
+    if (!measuredValues.length) return;
+    var averageText = "-";
+    if (OB_REPORT_UNAVERAGED_KEYS.indexOf(measurement.key) < 0) {
+      var averageValue = getObstetricAverage(measuredValues);
+      if (averageValue != null) averageText = getObstetricMeasurementText(measurement, averageValue);
+    }
+    rows.push({
+      label: getObstetricReportAbbreviation(measurement),
+      title: measurement.label,
+      values: values,
+      average: averageText
+    });
+  });
+  return rows;
+}
+
+function getObstetricReportMultipleDatingRows(data, isFirstTrimester, obstetricReport) {
+  var fetuses = getObstetricReportFetuses(data);
+  var rows = [];
+
+  // Gestational age per fetus plus the averaged gestational age.
+  var ageValues = [];
+  var hasAge = false;
+  fetuses.forEach(function (fetus) {
+    var ageText = getObstetricAgeText(fetus);
+    if (ageText) hasAge = true;
+    ageValues.push(ageText || "-");
+  });
+  if (hasAge) {
+    var averageAgeText = "-";
+    var averageAge = getObstetricGestationalAge(fetuses);
+    if (averageAge) {
+      averageAgeText = averageAge.weeks + " weeks " + averageAge.days + " days (+/- " +
+        getObstetricGestationalAgeErrorMargin(fetuses) + " days)";
+    }
+    rows.push({ label: "GA", title: "Gestational age", values: ageValues, average: averageAgeText });
+  }
+
+  if (!isFirstTrimester) {
+    // In the first trimester FHR is reported with the biometry instead.
+    var heartRate = (data.measurementDefs || []).filter(function (item) { return item.key === "FHR"; })[0];
+    if (heartRate) {
+      var heartRateValues = fetuses.map(function (fetus) {
+        var amount = Number(fetus.measurements[heartRate.key]);
+        return isFinite(amount) && amount > 0 ? getObstetricMeasurementText(heartRate, amount) : "-";
+      });
+      if (heartRateValues.some(function (text) { return text !== "-"; })) {
+        rows.push({ label: "FHR", title: "Fetal heart rate / cardiac activity", values: heartRateValues, average: "-" });
+      }
+    }
+    var presentationValues = fetuses.map(function (fetus) {
+      var presentation = fetus.findings && fetus.findings.presentation;
+      return presentation || "-";
+    });
+    if (presentationValues.some(function (text) { return text !== "-"; })) {
+      rows.push({ label: "Presentation", values: presentationValues, average: "-" });
+    }
+  }
+
+  var fields = data.fields || {};
+  if (fields.lmp) rows.push({ label: "LMP", title: "Last menstrual period", span: fields.lmp });
+  if (fields.gaByLmp) rows.push({ label: "GA by LMP", title: "Gestational age by last menstrual period", span: fields.gaByLmp });
+  if (fields.edd) rows.push({ label: "EDD", title: "Estimated date of delivery", span: fields.edd });
+  if (isFirstTrimester) {
+    // First-trimester observations stay under Obstetric Dating so the report
+    // keeps only its two first-trimester sections.
+    if (fields.previousScanGa) rows.push({ label: "GA by previous scan", span: fields.previousScanGa });
+    // Gestation type belongs with the dating findings, not a standalone section.
+    if (fields.typeOfTwins) rows.push({ label: "Gestation type", span: fields.typeOfTwins });
+    [["uterine", "Uterine findings"], ["adnexal", "Adnexal findings"], ["other", "Other observations"]]
+      .forEach(function (row) {
+        if (fields[row[0]]) rows.push({ label: row[1], span: fields[row[0]] });
+      });
+  } else {
+    if (fields.typeOfTwins) rows.push({ label: "Gestation type", span: fields.typeOfTwins });
+    (obstetricReport.placenta || []).forEach(function (row) {
+      // Placenta rows are already labelled per placenta/fetus, so no prefix.
+      if (row[1]) rows.push({ label: row[0], span: row[1] });
+    });
+  }
+  return rows;
+}
+
+function buildObstetricMultipleFetusHtml(data, isFirstTrimester, obstetricReport) {
+  var columnHeaders = getObstetricReportFetusHeaders(data.fetusCount, true);
+  var biometryRows = getObstetricReportMultipleBiometryRows(data, isFirstTrimester);
+  var datingRows = getObstetricReportMultipleDatingRows(data, isFirstTrimester, obstetricReport);
+
+  var biometryCard = '<section class="report-measurement-card">' +
+    '<div class="report-section-title">OBSTETRIC BIOMETRY &amp; MEASUREMENTS</div>' +
+    '<div class="report-text"><strong>Number of gestations:</strong> ' +
+    escapeHtml(String(data.fetusCount)) + '</div>' +
+    buildObstetricReportMultiFetusTable("Measurement", columnHeaders, biometryRows) +
+    '</section>';
+
+  var datingCard = datingRows.length
+    ? '<section class="report-measurement-card">' +
+      '<div class="report-section-title">OBSTETRIC DATING &amp; FINDINGS</div>' +
+      buildObstetricReportMultiFetusTable("Parameter / Finding", columnHeaders, datingRows) +
+      '</section>'
+    : "";
+
+  // Each table spans the full report width so the per-fetus columns fit.
+  return buildReportMeasurementRow([{ html: biometryCard }]) +
+    buildReportMeasurementRow([{ html: datingCard }]);
 }
 
 function renderPelvicReportSection(section, singleDimensionSections) {
